@@ -39,11 +39,15 @@ const FLOOR: Record<RoomId, [string, string, string]> = {   // 바닥 A, 바닥 
 
 // ---------------------------------------------------------------- 비품
 type PropKey = 'desk' | 'coffee' | 'sofa' | 'whiteboard' | 'meeting' | 'plant' | 'cooler'
-  | 'review' | 'bug' | 'command' | 'pingpong' | 'vending' | 'bookshelf' | 'massage';
+  | 'review' | 'bug' | 'command' | 'pingpong' | 'vending' | 'bookshelf' | 'massage'
+  | 'desk_wood' | 'desk_stand' | 'desk_messy' | 'desk_rgb' | 'desk_minimal'
+  | 'server' | 'kanban' | 'printer' | 'arcade' | 'cabinet';
 const PROP_SIZE: Record<PropKey, [number, number]> = {
   desk: [64, 64], coffee: [64, 64], sofa: [96, 64], whiteboard: [64, 64], meeting: [64, 64],
   plant: [48, 48], cooler: [48, 48], review: [64, 64], bug: [64, 64], command: [64, 64],
   pingpong: [96, 64], vending: [48, 64], bookshelf: [48, 64], massage: [64, 64],
+  desk_wood: [64, 64], desk_stand: [64, 64], desk_messy: [64, 64], desk_rgb: [64, 64], desk_minimal: [64, 64],
+  server: [56, 56], kanban: [56, 56], printer: [48, 48], arcade: [56, 56], cabinet: [48, 48],
 };
 /** 방 안 비품: 위치(방 기준), 자리(seat) 여부, 쓰러 올 때 설 곳과 바라볼 방향, 머무는 동안 띄울 말 */
 interface Prop { key: PropKey; x: number; y: number; seat?: boolean; use?: { dx: number; dy: number; face: Dir; say: string } }
@@ -56,8 +60,8 @@ const PROPS: Record<RoomId, Prop[]> = {
     P('bookshelf', 120, 34, { use: useAt(24, 72, 'north', '📚 자료 찾는 중') }),
     P('cooler', 214, 44, { use: useAt(24, 62, 'north', '💧 물 한 잔') }),
     P('plant', 16, 186),
-    P('desk', 112, 150, { seat: true }),
-    P('plant', 230, 186),
+    P('desk_wood', 112, 150, { seat: true }),
+    P('printer', 222, 160, { use: useAt(24, 58, 'north', '🖨️ 출력물 챙기는 중') }),
   ],
   plan: [
     P('whiteboard', 20, 36, { use: useAt(32, 76, 'north', '🖍️ 화이트보드에 끄적') }),
@@ -65,31 +69,34 @@ const PROPS: Record<RoomId, Prop[]> = {
     P('bookshelf', 232, 34, { use: useAt(24, 72, 'north', '📚 규정 찾는 중') }),
     P('meeting', 210, 160, { seat: true }),
     P('plant', 20, 190),
-    P('desk', 100, 30, { seat: true }),
+    P('desk_minimal', 100, 30, { seat: true }),
+    P('kanban', 170, 34, { use: useAt(28, 66, 'north', '📌 칸반 카드 옮기는 중') }),
   ],
   dev: [
-    P('desk', 16, 40, { seat: true }), P('desk', 96, 40, { seat: true }), P('desk', 176, 40, { seat: true }),
-    P('desk', 16, 140, { seat: true }), P('desk', 96, 140, { seat: true }), P('desk', 176, 140, { seat: true }),
-    P('cooler', 250, 46, { use: useAt(24, 62, 'north', '💧 수분 보충') }),
-    P('plant', 252, 190),
+    P('desk', 16, 40, { seat: true }), P('desk_messy', 96, 40, { seat: true }), P('desk_rgb', 176, 40, { seat: true }),
+    P('desk_stand', 16, 140, { seat: true }), P('desk_wood', 96, 140, { seat: true }), P('desk_minimal', 176, 140, { seat: true }),
+    P('server', 244, 40, { use: useAt(28, 66, 'north', '🖥️ 서버 로그 보는 중') }),
+    P('cooler', 252, 120, { use: useAt(24, 62, 'north', '💧 수분 보충') }),
+    P('plant', 252, 196),
   ],
   review: [
-    P('review', 16, 40, { seat: true }), P('review', 110, 40, { seat: true }),
+    P('review', 16, 40, { seat: true }), P('desk_wood', 110, 40, { seat: true }),
     P('bookshelf', 220, 34, { use: useAt(24, 72, 'north', '📖 규칙 확인') }),
-    P('review', 60, 140, { seat: true }),
+    P('desk_stand', 60, 140, { seat: true }),
+    P('cabinet', 160, 150, { use: useAt(24, 58, 'north', '🗂️ 지난 검토 기록 찾는 중') }),
     P('plant', 224, 186),
   ],
   qc: [
-    P('bug', 16, 40, { seat: true }), P('bug', 110, 40, { seat: true }),
+    P('bug', 16, 40, { seat: true }), P('desk_messy', 110, 40, { seat: true }),
     P('cooler', 214, 44, { use: useAt(24, 62, 'north', '💧 잠깐 물') }),
-    P('bug', 60, 140, { seat: true }), P('bug', 160, 140, { seat: true }),
+    P('desk_rgb', 60, 140, { seat: true }), P('bug', 160, 140, { seat: true }),
     P('plant', 252, 190),
   ],
   lounge: [
     P('coffee', 12, 34, { use: useAt(32, 76, 'north', '☕ 커피 내리는 중') }),
     P('vending', 84, 30, { use: useAt(24, 78, 'north', '🍫 간식 고르는 중') }),
     P('massage', 140, 34, { use: useAt(30, 60, 'south', '💆 안마 받는 중… 으어어') }),
-    P('plant', 248, 34),
+    P('arcade', 236, 30, { use: useAt(28, 64, 'north', '🕹️ 오락 한 판') }),
     P('sofa', 12, 150, { use: useAt(48, 52, 'south', '🛋️ 멍때리는 중') }),
     P('pingpong', 150, 150, { use: useAt(-6, 40, 'east', '🏓 탁구 한 판') }),
   ],
@@ -123,9 +130,23 @@ function img(src: string) {
   if (!i) { i = new Image(); i.src = src; imgs.set(src, i); }
   return i.complete && i.naturalWidth > 0 ? i : null;
 }
-const charKey = (m: Member) => (CHAR_KEYS.includes(m.role.key) ? m.role.key : 'specialist');
+// 같은 역할이 여럿이면 생김새를 바꿔 구분한다(팀원 id로 고정 선택)
+const CHAR_VARIANTS: Record<string, string[]> = {
+  developer: ['developer', 'developer_b', 'developer_c'],
+  qc: ['qc', 'qc_b'],
+  specialist: ['specialist', 'specialist_b'],
+};
+const ALL_CHARS = CHAR_KEYS.concat(...Object.values(CHAR_VARIANTS).map(v => v.slice(1)));
+function hashId(s: string) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); }
+const charKey = (m: Member) => {
+  const base = CHAR_KEYS.includes(m.role.key) ? m.role.key : 'specialist';
+  const v = CHAR_VARIANTS[base];
+  return v ? v[hashId(m.id) % v.length] : base;
+};
 const standSrc = (k: string, d: Dir) => `/office/chars/${k}/${d}.png`;
 const walkSrc = (k: string, d: Dir, f: number) => `/office/chars/${k}/walk/${d}/${f}.png`;
+const IDLE_FRAMES = 4;
+const idleSrc = (k: string, f: number) => `/office/chars/${k}/idle/south/${f}.png`;
 const propSrc = (k: PropKey) => `/office/props/${k}.png`;
 
 // ---------------------------------------------------------------- 걷는 사람
@@ -150,8 +171,9 @@ const STATUS_DOT: Record<string, string> = { working: '#60a5fa', waiting: '#f59e
 // 주소 끝에 ?demo=1 을 붙이면 가짜 팀원 8명이 돌아다니는 미리 보기
 const DEMO_ROLES: [string, string][] = [
   ['lead', '일 나눠 주는 사람'], ['policy', '정책 노예'], ['planner', '기획 노예'], ['architect', '설계 노예'],
-  ['developer', '개발 노예 A'], ['developer', '개발 노예 B'], ['reviewer', '검토만 하는 애'], ['qc', '디버거만 하는 애'],
-  ['specialist', '진짜 전문가'],
+  ['developer', '개발 노예 A'], ['developer', '개발 노예 B'], ['developer', '개발 노예 C'], ['developer', '개발 노예 D'],
+  ['reviewer', '검토만 하는 애'], ['qc', '디버거만 하는 애'], ['qc', '디버거 2호'],
+  ['specialist', '진짜 전문가'], ['specialist', 'DB 전문가'],
 ];
 function demoMembers(t: number): Member[] {
   const phase = Math.floor(t / 20000);
@@ -179,10 +201,11 @@ export function PastelPixelOffice() {
 
   // 그림 미리 읽기
   useEffect(() => {
-    for (const k of CHAR_KEYS) for (const d of DIRS) {
+    for (const k of ALL_CHARS) for (const d of DIRS) {
       img(standSrc(k, d));
       for (let f = 0; f < WALK_FRAMES; f++) img(walkSrc(k, d, f));
     }
+    for (const k of ALL_CHARS) for (let f = 0; f < IDLE_FRAMES; f++) img(idleSrc(k, f));
     (Object.keys(PROP_SIZE) as PropKey[]).forEach(k => img(propSrc(k)));
   }, []);
 
@@ -333,7 +356,10 @@ export function PastelPixelOffice() {
   function drawPerson(ctx: CanvasRenderingContext2D, w: Walker, m: Member, f: number, now: number) {
     const k = charKey(m);
     const moving = w.path.length > 0;
-    const im = moving ? img(walkSrc(k, w.dir, Math.floor(f / 9) % WALK_FRAMES)) ?? img(standSrc(k, w.dir)) : img(standSrc(k, w.dir));
+    // 걷는 중 → 걷기 동작, 앞(south)을 보고 서 있으면 숨쉬는 동작, 그 외 → 정지 그림
+    const im = moving ? img(walkSrc(k, w.dir, Math.floor(f / 9) % WALK_FRAMES)) ?? img(standSrc(k, w.dir))
+      : w.dir === 'south' ? img(idleSrc(k, Math.floor((f + hashId(w.id) % 40) / 14) % IDLE_FRAMES)) ?? img(standSrc(k, w.dir))
+      : img(standSrc(k, w.dir));
     const bob = !moving && m.status === 'working' && w.mode === 'seat' ? Math.round(Math.sin(f / 12)) : 0;
     const x = Math.round(w.x - 24), y = Math.round(w.y - 44) + bob;
     // 그림자
