@@ -1,6 +1,6 @@
 {
   "name": "cyclic-dev",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Cyclic AI development team for Claude Code: role agents (policy, planner, architect, developer, reviewer, qc, specialist), a state CLI with enforced review/QC gates and rework loops, an unattended workflow, and the Agent Mission Control live dashboard.",
   "author": { "name": "bsj901022-web" },
   "license": "MIT",

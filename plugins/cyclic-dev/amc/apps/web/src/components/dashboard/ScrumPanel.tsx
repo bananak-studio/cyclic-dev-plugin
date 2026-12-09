@@ -11,7 +11,8 @@ type Tab = 'board' | 'talk' | 'issue' | 'numbers';
 /** 오른쪽 패널: 팀원 진행표, 오간 대화, 막힌 일, 숫자 요약 */
 export function ScrumPanel() {
   const events = useSessionStore(s => s.events);
-  const { members } = useTeam();
+  const { members, past } = useTeam();
+  const [showPast, setShowPast] = useState(false);
   const [tab, setTab] = useState<Tab>('board');
   const lang = useLang();
 
@@ -92,6 +93,30 @@ export function ScrumPanel() {
                 </div>
               );
             })}
+            {past.length > 0 && (
+              <div className="pt-1">
+                <button onClick={() => setShowPast(v => !v)}
+                  className="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-[12.5px] text-slate-500 transition">
+                  <span className="text-[11px]">{showPast ? '▼' : '▶'}</span>
+                  <span className="font-semibold">{L(`앞서 일을 마친 팀원 ${past.length}명`, `${past.length} finished earlier`)}</span>
+                  <span className="ml-auto text-[11.5px]">
+                    {L(`마침 ${past.filter(m => m.status !== 'blocked').length}`, `done ${past.filter(m => m.status !== 'blocked').length}`)}
+                    {past.some(m => m.status === 'blocked') && <span className="text-rose-500"> · {L(`문제 ${past.filter(m => m.status === 'blocked').length}`, `problems ${past.filter(m => m.status === 'blocked').length}`)}</span>}
+                  </span>
+                </button>
+                {showPast && (
+                  <div className="mt-1.5 space-y-1">
+                    {past.map(m => (
+                      <div key={m.id} className="flex items-center gap-2 px-3 py-1.5 text-[12px] text-slate-500" title={m.assignment || ''}>
+                        <span>{m.role.emoji}</span>
+                        <span className="flex-1 truncate">{m.role.label}{m.assignment ? ` · ${m.assignment}` : ''}</span>
+                        <span className={m.status === 'blocked' ? 'text-rose-500' : 'text-slate-400'}>{STATUS_KO[m.status].label}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 

@@ -52,6 +52,7 @@ export function analyzeTeam(events: CanonicalEvent[]) {
 
   const progress: Progress = { task: null, reached: new Set(), current: null, reworks: 0, needsHuman: false };
   let lastNoticeIdx = -1;
+  let taskStartTs = 0;   // [local] 지금 작업(TASK)의 첫 지시 시각
   let lastMainActIdx = -1;
 
   events.forEach((ev, idx) => {
@@ -118,6 +119,8 @@ export function analyzeTeam(events: CanonicalEvent[]) {
         if (id === 'main') lastMainActIdx = idx;
         const asg = parseAssign(content);
         if (asg) {
+          // [local] 작업이 바뀌면 단계·반려 횟수를 새로 셈 (예전에는 세션 안의 모든 작업이 누적됨)
+          if (asg.task && asg.task !== progress.task) { progress.reached = new Set(); progress.current = null; progress.reworks = 0; taskStartTs = ts; }
           if (asg.task) progress.task = asg.task;
           if (asg.stage && asg.stage !== 'policy') { progress.reached.add(asg.stage); progress.current = asg.stage; }
           if (asg.rework) progress.reworks++;
@@ -155,7 +158,13 @@ export function analyzeTeam(events: CanonicalEvent[]) {
     if (b.id === 'main') return 1;
     return order[a.status] - order[b.status] || b.lastAt - a.lastAt;
   });
-  return { members: list, progress, names };
+  // [local] 세션이 길어지면 팀원 카드가 계속 쌓이므로, 지난 작업에서 일을 마친 팀원은 따로 뺀다.
+  //         기준: 지금 작업의 첫 지시 시각과 마지막 활동 2시간 전 중 늦은 쪽
+  //         (총괄이 [ASSIGN] 표시를 빠뜨리고 다음 작업으로 넘어가도 쌓이지 않게)
+  const lastTs = events.length ? new Date(events[events.length - 1].timestamp).getTime() : 0;
+  const cutoff = Math.max(taskStartTs, lastTs - 2 * 3600_000);
+  const isPast = (m: Member) => m.id !== 'main' && m.lastAt < cutoff && (m.status === 'done' || m.status === 'idle' || m.status === 'blocked');
+  return { members: list.filter(m => !isPast(m)), past: list.filter(isPast), progress, names };
 }
 
 export function useTeam() {

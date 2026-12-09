@@ -5,6 +5,7 @@ import type { CanonicalEvent } from '@amc/shared';
 import { EventType } from '@amc/shared';
 import type { Config } from './config.js';
 import { openDatabase, closeDatabase } from './store/database.js';
+import { startRetention } from './store/retention.js';
 import {
   insertEvent,
   insertFileActivity,
@@ -156,6 +157,9 @@ export async function createServer(config: Config) {
 
   // Initialize database
   openDatabase(config.dbPath);
+  // [local] 오래된 기록 자동 정리 (기본 14일, AMC_KEEP_DAYS)
+  const stopRetention = startRetention((m) => app.log.warn(m));
+  app.addHook('onClose', async () => { stopRetention(); });
 
   // Register plugins
   // [local patch] 다른 웹 페이지가 브라우저를 통해 기록을 읽지 못하도록 대시보드 주소만 허용. 원본은 origin: true.
