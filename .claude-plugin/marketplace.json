@@ -1,0 +1,12 @@
+{
+  "name": "cyclic-dev-plugin",
+  "owner": { "name": "bsj901022-web" },
+  "metadata": { "description": "Cyclic AI development team for Claude Code with a live Agent Mission Control dashboard." },
+  "plugins": [
+    {
+      "name": "cyclic-dev",
+      "source": "./plugins/cyclic-dev",
+      "description": "Cyclic AI dev team: policy → plan → design → build → independent review → QC, with rework loops, enforced gates, and a live dashboard."
+    }
+  ]
+}

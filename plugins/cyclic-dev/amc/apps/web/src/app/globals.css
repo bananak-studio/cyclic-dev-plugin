@@ -1,0 +1,50 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-primary: #ffffff;
+  --bg-secondary: #f4f6fb;
+  --border-color: #e2e8f0;
+  --text-primary: #0f172a;
+  --text-secondary: #64748b;
+  --accent: #4f46e5;
+}
+
+body {
+  /* 은은한 바탕: 위쪽에 보랏빛이 살짝 도는 밝은 회색 */
+  background:
+    radial-gradient(1200px 400px at 20% -10%, rgba(99, 102, 241, 0.08), transparent 60%),
+    radial-gradient(900px 360px at 90% -5%, rgba(217, 70, 239, 0.06), transparent 60%),
+    var(--bg-secondary);
+  color: var(--text-primary);
+  /* 한글이 또렷하게 보이도록 맑은 고딕을 우선 (외부 글꼴은 내려받지 않음) */
+  font-family: 'Pretendard', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: #94a3b8; background-clip: padding-box; border: 2px solid transparent; }
+
+* { scrollbar-color: #cbd5e1 transparent; }
+
+/* 새 항목이 부드럽게 나타나도록 */
+@keyframes amc-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.amc-in { animation: amc-in 0.35s ease-out both; }
+
+/* 일하는 팀원 아바타가 살짝 들썩이도록 */
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+
+.amc-card {
+  @apply rounded-2xl bg-white ring-1 ring-slate-200/70 shadow-[0_1px_2px_rgba(15,23,42,0.04)];
+}
+.amc-card-title {
+  @apply text-[15px] font-bold text-slate-800;
+}
+
+@keyframes talkdash { to { stroke-dashoffset: -22; } }

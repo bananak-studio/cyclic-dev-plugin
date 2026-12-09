@@ -1,0 +1,14 @@
+node_modules/
+.next/
+dist/
+.turbo/
+*.tsbuildinfo
+*.db
+*.db-wal
+*.db-shm
+data/
+.env
+.env.local
+.claude/
+.DS_Store
+Thumbs.db

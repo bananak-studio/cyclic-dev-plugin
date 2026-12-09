@@ -1,0 +1,173 @@
+// [local] 이벤트 목록에서 "팀원별 지금 상태"와 "워크플로 진행 단계"를 뽑는다.
+import { useEffect, useMemo, useState } from 'react';
+import type { CanonicalEvent } from '@amc/shared';
+import { useSessionStore } from '@/stores/session-store';
+import {
+  buildNameMap, describeEvent, describeTool, parseAssign, roleOf,
+  type Phrase, type RoleInfo, type Stage, type Status,
+} from './describe';
+
+export interface Member {
+  id: string;
+  name: string;
+  role: RoleInfo;
+  status: Status;
+  now: Phrase | null;      // 마지막으로 한 일
+  nowAt: string | null;    // 그 시각
+  assignment: string | null; // 맡은 일 (총괄이 보낸 지시)
+  toolCalls: number;
+  files: string[];
+  fails: number;
+  lastAt: number;
+  rounds?: number;         // 같은 역할로 몇 번 불렸는지
+  ended?: boolean;         // 서브에이전트가 종료됨(성공·실패 무관)
+}
+
+export interface Progress {
+  task: string | null;
+  reached: Set<Stage>;      // 한 번이라도 시작한 단계
+  current: Stage | null;    // 가장 최근에 맡긴 단계
+  reworks: number;          // 반려 후 재작업 횟수
+  needsHuman: boolean;
+}
+
+function pl(ev: CanonicalEvent) { return (ev.payload ?? {}) as Record<string, unknown>; }
+
+export function analyzeTeam(events: CanonicalEvent[]) {
+  const names = buildNameMap(events);
+  const members = new Map<string, Member>();
+  const pendingAssign = new Map<string, string>(); // 역할 이름 → 지시 (등록 전에 오는 경우)
+
+  const get = (id: string): Member => {
+    let m = members.get(id);
+    if (!m) {
+      const name = names.get(id) ?? id;
+      m = { id, name, role: roleOf(name), status: 'working', now: null, nowAt: null, assignment: null,
+        toolCalls: 0, files: [], fails: 0, lastAt: 0 };
+      members.set(id, m);
+    }
+    return m;
+  };
+
+  const progress: Progress = { task: null, reached: new Set(), current: null, reworks: 0, needsHuman: false };
+  let lastNoticeIdx = -1;
+  let lastMainActIdx = -1;
+
+  events.forEach((ev, idx) => {
+    const id = ev.agent_id ?? 'main';
+    const p = pl(ev);
+    const ts = new Date(ev.timestamp).getTime();
+
+    switch (ev.event_type) {
+      case 'agent_registered': {
+        const m = get(id);
+        m.name = String(p.name ?? m.name);
+        m.role = roleOf(m.name);
+        m.status = 'working';
+        const a = pendingAssign.get(m.name);
+        if (a) { m.assignment = a; pendingAssign.delete(m.name); }
+        break;
+      }
+      case 'tool_called': {
+        const m = get(id);
+        m.toolCalls++;
+        // 자동 점검(hook)이나 도구 꺼내기는 "하는 일"로 보여 주지 않음
+        const tn = String(p.tool_name ?? '');
+        if (tn === 'hook:TeammateIdle') { if (m.status === 'working') m.status = 'idle'; break; }
+        m.status = 'working';
+        if (!tn.startsWith('hook:') && tn !== 'ToolSearch') {
+          m.now = describeTool(p, names);
+          m.nowAt = ev.timestamp;
+        }
+        const args = (p.arguments ?? {}) as Record<string, unknown>;
+        const fp = String(args.file_path ?? p.file_path ?? '');
+        if (fp && /^(Edit|Write|MultiEdit|NotebookEdit)$/.test(String(p.tool_name))) {
+          const f = fp.split(/[/\\]/).pop() ?? fp;
+          if (!m.files.includes(f)) m.files.push(f);
+        }
+        if (id === 'main') lastMainActIdx = idx;
+        break;
+      }
+      case 'tool_result':
+        if (p.success === false) get(id).fails++;
+        break;
+      case 'agent_idle': {
+        const m = get(id);
+        if (m.status !== 'done' && m.status !== 'blocked') m.status = 'idle';
+        break;
+      }
+      case 'agent_blocked': get(id).status = 'blocked'; break;
+      case 'agent_completed': {
+        const m = get(id);
+        m.status = p.success === false ? 'blocked' : 'done';
+        m.ended = true;
+        m.now = describeEvent(ev, names);
+        m.nowAt = ev.timestamp;
+        break;
+      }
+      case 'agent_message_sent': {
+        const content = String(p.content ?? '');
+        if (/needs your (permission|attention)|waiting for your input/i.test(content)) {
+          lastNoticeIdx = idx;
+          break;
+        }
+        const m = get(id);
+        m.now = describeEvent(ev, names);
+        m.nowAt = ev.timestamp;
+        if (id === 'main') lastMainActIdx = idx;
+        const asg = parseAssign(content);
+        if (asg) {
+          if (asg.task) progress.task = asg.task;
+          if (asg.stage && asg.stage !== 'policy') { progress.reached.add(asg.stage); progress.current = asg.stage; }
+          if (asg.rework) progress.reworks++;
+          // 받는 팀원의 "맡은 일"
+          const target = asg.to || String(p.to_agent_id ?? '');
+          const holder = Array.from(members.values()).reverse().find(x => x.name === target);
+          if (holder) holder.assignment = asg.workKo;
+          else pendingAssign.set(target, asg.workKo);
+        }
+        break;
+      }
+    }
+    if (ev.agent_id) get(id).lastAt = Math.max(get(id).lastAt, ts);
+  });
+
+  // 알림 뒤에 총괄이 아무것도 안 했으면 아직 사용자를 기다리는 중
+  progress.needsHuman = lastNoticeIdx >= 0 && lastNoticeIdx > lastMainActIdx;
+  if (progress.needsHuman) { const lead = members.get('main'); if (lead && lead.status !== 'done') lead.status = 'waiting'; }
+
+  // 이름 없는 보조 에이전트 중 거의 활동이 없는 것은 숨김.
+  // 에이전트마다 카드 하나. 같은 이름으로 여러 번 불렸으면(재작업 등) 이름 뒤에 "(N번째)"를 붙여 구분
+  const list: Member[] = [];
+  const total = new Map<string, number>();
+  for (const m of members.values()) if (!(m.role.key === 'helper' && m.toolCalls < 3)) total.set(m.name, (total.get(m.name) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  for (const m of members.values()) {           // members는 처음 나타난 순서
+    if (m.role.key === 'helper' && m.toolCalls < 3) continue;
+    const n = (seen.get(m.name) ?? 0) + 1; seen.set(m.name, n);
+    const many = m.role.key !== 'helper' && (total.get(m.name) ?? 1) > 1;
+    list.push({ ...m, rounds: n, role: many ? { ...m.role, label: `${m.role.label} (${n}번째)` } : m.role });
+  }
+  const order: Record<Status, number> = { waiting: 0, working: 1, blocked: 2, idle: 3, done: 4 };
+  list.sort((a, b) => {
+    if (a.id === 'main') return -1;
+    if (b.id === 'main') return 1;
+    return order[a.status] - order[b.status] || b.lastAt - a.lastAt;
+  });
+  return { members: list, progress, names };
+}
+
+export function useTeam() {
+  const events = useSessionStore(s => s.events);
+  return useMemo(() => analyzeTeam(events), [events]);
+}
+
+/** n ms마다 다시 그리게 하는 현재 시각 */
+export function useNow(intervalMs = 5000) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), intervalMs);
+    return () => clearInterval(t);
+  }, [intervalMs]);
+  return now;
+}
