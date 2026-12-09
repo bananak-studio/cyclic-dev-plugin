@@ -175,6 +175,7 @@ export function BehaviorInsights() {
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const { agents, anomalies, hotspots, topComms } = useMemo(() => analyzeEvents(events), [events, lang]);
+  const [showInfo, setShowInfo] = useState(false);
 
   if (agents.length === 0) {
     return (
@@ -211,29 +212,44 @@ export function BehaviorInsights() {
       </div>
 
       {/* Anomalies banner — only if present */}
-      {anomalies.length > 0 && (
-        <div className="bg-amber-50/70 ring-1 ring-amber-200 rounded-2xl p-4">
-          <div className="text-[14px] font-bold text-amber-800 mb-2">
-            {L(`살펴볼 점 ${anomalies.length}건`, `${anomalies.length} to look into`)}
+      {/* [local] 중요한 것(!)은 늘 보이고, 참고용(i)은 접어 둠 */}
+      {anomalies.length > 0 && (() => {
+        const warn = anomalies.filter(a => a.severity === 'warning');
+        const info = anomalies.filter(a => a.severity !== 'warning');
+        const row = (a: Anomaly, i: number) => (
+          <div key={i} className={`text-[11px] rounded-md px-2.5 py-1.5 flex items-center gap-2 ${
+            a.severity === 'warning' ? 'bg-white border border-red-200 text-red-700' : 'bg-white border border-amber-200 text-amber-700'
+          }`}>
+            <span className={`w-5 h-5 rounded-full flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0 ${
+              a.severity === 'warning' ? 'bg-red-500' : 'bg-amber-500'
+            }`}>{a.severity === 'warning' ? '!' : 'i'}</span>
+            <div className="min-w-0">
+              <span className="font-bold">{roleOf(a.agentName).label}</span>
+              <span className="text-slate-400 mx-1">—</span>
+              <span>{a.description}</span>
+            </div>
           </div>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-1.5">
-            {anomalies.map((a, i) => (
-              <div key={i} className={`text-[11px] rounded-md px-2.5 py-1.5 flex items-center gap-2 ${
-                a.severity === 'warning' ? 'bg-white border border-red-200 text-red-700' : 'bg-white border border-amber-200 text-amber-700'
-              }`}>
-                <span className={`w-5 h-5 rounded-full flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0 ${
-                  a.severity === 'warning' ? 'bg-red-500' : 'bg-amber-500'
-                }`}>{a.severity === 'warning' ? '!' : 'i'}</span>
-                <div className="min-w-0">
-                  <span className="font-bold">{roleOf(a.agentName).label}</span>
-                  <span className="text-slate-400 mx-1">—</span>
-                  <span>{a.description}</span>
-                </div>
+        );
+        return (
+          <div className={`rounded-2xl p-4 ring-1 ${warn.length ? 'bg-amber-50/70 ring-amber-200' : 'bg-slate-50 ring-slate-200'}`}>
+            <div className={`text-[14px] font-bold mb-2 ${warn.length ? 'text-amber-800' : 'text-slate-600'}`}>
+              {L(`살펴볼 점 ${anomalies.length}건`, `${anomalies.length} to look into`)}
+              {warn.length > 0 && <span className="ml-2 text-[12px] text-red-600">{L(`중요 ${warn.length}건`, `${warn.length} important`)}</span>}
+            </div>
+            {warn.length > 0 && <div className="grid grid-cols-1 lg:grid-cols-2 gap-1.5">{warn.map(row)}</div>}
+            {info.length > 0 && (
+              <div className={warn.length ? 'mt-2' : ''}>
+                <button onClick={() => setShowInfo(v => !v)}
+                  className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-slate-500 hover:text-slate-700">
+                  <span className="text-[10px]">{showInfo ? '▼' : '▶'}</span>
+                  {L(`참고 ${info.length}건 ${showInfo ? '접기' : '펼치기'}`, `${info.length} notes — ${showInfo ? 'hide' : 'show'}`)}
+                </button>
+                {showInfo && <div className="mt-1.5 grid grid-cols-1 lg:grid-cols-2 gap-1.5">{info.map(row)}</div>}
               </div>
-            ))}
+            )}
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Two-column layout: Agents left, Hotspots + Comms right */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">

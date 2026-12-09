@@ -27,8 +27,10 @@ export function EventLog() {
     const names = buildNameMap(events);
     const f = filter.trim().toLowerCase();
     const out = [];
-    for (let i = events.length - 1; i >= 0 && out.length < 150; i--) {
-      const ev = events[i];
+    // [local] 실시간 활동과 같게 발생 시각 기준 최신이 위 (도착 순서와 다를 수 있음)
+    const sorted = [...events].sort((a, b) => (a.timestamp < b.timestamp ? 1 : a.timestamp > b.timestamp ? -1 : 0));
+    for (let i = 0; i < sorted.length && out.length < 150; i++) {
+      const ev = sorted[i];
       const who = roleOf(names.get(ev.agent_id ?? 'main') ?? ev.agent_id ?? 'main');
       const d = describeEvent(ev, names);
       const typeKo = EVENT_KO[ev.event_type] ?? ev.event_type;
