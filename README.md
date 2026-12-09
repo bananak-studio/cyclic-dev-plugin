@@ -22,7 +22,7 @@ A Claude Code plugin that runs a cyclic AI development team — policy, planning
 필요: Claude Code, Node.js 20+, (권장) git.
 
 ```text
-/plugin marketplace add bsj901022-web/cyclic-dev-plugin
+/plugin marketplace add bananak-studio/cyclic-dev-plugin
 /plugin install cyclic-dev@cyclic-dev-plugin
 ```
 

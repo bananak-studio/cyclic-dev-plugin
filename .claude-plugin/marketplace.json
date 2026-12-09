@@ -1,6 +1,6 @@
 {
   "name": "cyclic-dev-plugin",
-  "owner": { "name": "bsj901022-web" },
+  "owner": { "name": "bananak-studio" },
   "metadata": { "description": "Cyclic AI development team for Claude Code with a live Agent Mission Control dashboard." },
   "plugins": [
     {
