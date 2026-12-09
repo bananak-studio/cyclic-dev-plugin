@@ -10,7 +10,10 @@ import { agoKo } from '@/lib/describe';
 import { useNow } from '@/lib/team';
 
 export function SessionList() {
-  const { sessions, setSessions, activeSessionId, selectSession } = useSessionStore();
+  const sessions = useSessionStore(s => s.sessions);
+  const setSessions = useSessionStore(s => s.setSessions);
+  const activeSessionId = useSessionStore(s => s.activeSessionId);
+  const selectSession = useSessionStore(s => s.selectSession);
   const { sessionsOpen, toggleSessions } = useUIStore();
   const prevCountRef = useRef(0);
   const notifiedRef = useRef<Set<string>>(new Set());

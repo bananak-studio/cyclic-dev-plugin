@@ -167,10 +167,17 @@ export function analyzeTeam(events: CanonicalEvent[]) {
   return { members: list.filter(m => !isPast(m)), past: list.filter(isPast), progress, names };
 }
 
+// [local] 여러 화면이 각자 useTeam()을 부르므로 같은 이벤트 목록이면 한 번만 계산해 나눠 씀
+let cache: { events: CanonicalEvent[] | null; lang: string; result: ReturnType<typeof analyzeTeam> | null } = { events: null, lang: '', result: null };
+function analyzeTeamShared(events: CanonicalEvent[], lang: string) {
+  if (cache.events !== events || cache.lang !== lang || !cache.result) cache = { events, lang, result: analyzeTeam(events) };
+  return cache.result!;
+}
+
 export function useTeam() {
   const events = useSessionStore(s => s.events);
   const lang = useLang();
-  return useMemo(() => analyzeTeam(events), [events, lang]);
+  return useMemo(() => analyzeTeamShared(events, lang), [events, lang]);
 }
 
 /** n ms마다 다시 그리게 하는 현재 시각 */

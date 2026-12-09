@@ -143,6 +143,7 @@ function workToKo(work: string, to: string): { stage: Stage | null; workKo: stri
   if (w === 'QC') return { stage: 'qc', workKo: L('품질 검증', 'Quality check'), rework: false };
   if (w === 'RE-QC') return { stage: 'qc', workKo: L('고친 뒤 다시 검증', 'Re-check after fixes'), rework: true };
   if (/^REJ-/.test(w)) return { stage: 'dev', workKo: L(`반려된 문제 고치기 (${work})`, `Fix rejected issue (${work})`), rework: true };
+  if (w === 'DEV') return { stage: 'dev', workKo: L('구현하기', 'Implement'), rework: false };   // [local] 전달 hook이 자동으로 붙인 표시
   if (/^T-\d+/.test(w)) return { stage: 'dev', workKo: L(`구현하기 (${work})`, `Implement (${work})`), rework: false };
   // WORK 코드가 없으면 받는 역할로 짐작
   const r = roleOf(to).key;

@@ -14,6 +14,10 @@
 //   - cwd부터 위로 올라가며 찾은 .claude/workflow-state/STATE.json 이
 //     {"active": true} 이거나 status 가 ACTIVE_STATUSES 중 하나일 때
 //
+// [ASSIGN] 표시 자동 보충: 총괄이 Agent 호출 프롬프트에 "[ASSIGN] TASK=…"를 빠뜨려도
+// 대시보드가 지금 작업을 알 수 있게, 전달하는 사본의 프롬프트 앞에 STATE.json의 작업 ID로 표시를 붙인다.
+// (실제 서브에이전트가 받는 프롬프트는 바꾸지 않음)
+//
 // 설정(환경변수): AMC_BRIDGE_URL (기본 http://127.0.0.1:4700), AMC_MAX_FIELD (기본 300)
 
 import fs from 'node:fs';
@@ -48,20 +52,42 @@ export function findStateFile(startDir) {
   return null;
 }
 
+export function readState(cwd) {
+  if (!cwd) return null;
+  const f = findStateFile(cwd);
+  if (!f) return null;
+  try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; }
+}
+
+function stateIsActive(st) {
+  if (!st) return false;
+  if (st.active === true) return true;
+  const status = String(st.status ?? st.workflow_status ?? '').toLowerCase();
+  return ACTIVE_STATUSES.has(status);
+}
+
 export function isWorkflowActive(cwd, env = process.env) {
   if (env.AMC_DISABLE === '1') return false;
   if (env.AMC_ALWAYS === '1') return true;
-  if (!cwd) return false;
-  const f = findStateFile(cwd);
-  if (!f) return false;
-  try {
-    const st = JSON.parse(fs.readFileSync(f, 'utf8'));
-    if (st.active === true) return true;
-    const status = String(st.status ?? st.workflow_status ?? '').toLowerCase();
-    return ACTIVE_STATUSES.has(status);
-  } catch {
-    return false;
-  }
+  return stateIsActive(readState(cwd));
+}
+
+// 역할 → WORK 코드 (대시보드의 단계 표시용)
+const ROLE_WORK = { planner: 'PLAN', architect: 'DESIGN', policy: 'POLICY', developer: 'DEV', reviewer: 'REVIEW', qc: 'QC' };
+
+/** Agent 호출 프롬프트에 [ASSIGN] 표시가 없으면 STATE.json의 작업 ID로 만들어 앞에 붙인 사본을 돌려준다 */
+export function ensureAssign(payload, st) {
+  const tool = payload?.tool_name;
+  if (tool !== 'Agent' && tool !== 'Task') return payload;
+  const ti = payload.tool_input;
+  if (!ti || typeof ti.prompt !== 'string' || ti.prompt.includes('[ASSIGN]')) return payload;
+  const task = st && typeof st.task_id === 'string' ? st.task_id.trim() : '';
+  if (!task || /\s/.test(task)) return payload;
+  const role = String(ti.subagent_type ?? '').split(':').pop().toLowerCase();
+  if (!role || role === 'general-purpose' || role === 'explore' || role === 'plan' || role === 'claude') return payload;
+  const work = ROLE_WORK[role];
+  const line = `[ASSIGN] TASK=${task}${work ? ` WORK=${work}` : ''} TO=${role} FROM=orchestrator AUTO=1`;
+  return { ...payload, tool_input: { ...ti, prompt: `${line}\n${ti.prompt}` } };
 }
 
 function clip(v, max) {
@@ -97,7 +123,10 @@ async function main() {
   let payload;
   try { payload = JSON.parse(raw); } catch { return; }
   if (!payload || !payload.session_id) return;
-  if (!isWorkflowActive(payload.cwd)) return;
+  const st = readState(payload.cwd);
+  if (process.env.AMC_DISABLE === '1') return;
+  if (process.env.AMC_ALWAYS !== '1' && !stateIsActive(st)) return;
+  payload = ensureAssign(payload, st);
 
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 1500);

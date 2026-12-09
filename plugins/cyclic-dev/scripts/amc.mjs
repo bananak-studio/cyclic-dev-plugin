@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Agent Mission Control (dashboard) manager for the cyclic-dev plugin.
 //   node amc.mjs install [--title "팀 이름"]   copy dashboard to ~/.cyclic-dev/amc, npm install, build
-//   node amc.mjs start [--no-browser]          start bridge (127.0.0.1:4700) + dashboard (127.0.0.1:3700)
+//   node amc.mjs start [--no-browser] [--dev]  start bridge (127.0.0.1:4700) + dashboard (127.0.0.1:3700)
+//                                              (production build, rebuilt when sources change; --dev = next dev)
 //   node amc.mjs stop                          stop both
 //   node amc.mjs status                        show install / port state
 // The plugin cache is replaced on every plugin update, so the dashboard lives in ~/.cyclic-dev/amc
@@ -78,6 +79,22 @@ function spawnLogged(command, cwd, logName, extraEnv) {
   return child.pid;
 }
 
+function newestMtime(p) {
+  if (!fs.existsSync(p)) return 0;
+  const st = fs.statSync(p);
+  if (!st.isDirectory()) return st.mtimeMs;
+  let m = 0;
+  for (const e of fs.readdirSync(p)) m = Math.max(m, newestMtime(path.join(p, e)));
+  return m;
+}
+
+function webBuildStale(web) {
+  const id = path.join(web, '.next', 'BUILD_ID');
+  if (!fs.existsSync(id)) return true;
+  const built = fs.statSync(id).mtimeMs;
+  return ['src', 'public', 'package.json', 'next.config.js', '.env.local'].some(n => newestMtime(path.join(web, n)) > built);
+}
+
 async function start() {
   if (!fs.existsSync(path.join(DEST, 'packages', 'telemetry-bridge', 'dist', 'index.js'))) {
     console.error('대시보드가 아직 설치되지 않았습니다. 먼저 /cyclic-dev:setup (또는 amc.mjs install)을 실행하세요.'); process.exit(1);
@@ -85,8 +102,15 @@ async function start() {
   const pids = fs.existsSync(PIDS) ? JSON.parse(fs.readFileSync(PIDS, 'utf8')) : {};
   if (await portOpen(BRIDGE_PORT)) console.log(`브리지: 이미 실행 중 (${BRIDGE_PORT})`);
   else { pids.bridge = spawnLogged('node dist/index.js', path.join(DEST, 'packages', 'telemetry-bridge'), 'bridge.log', { DB_PATH: path.join(DATA, 'amc.db') }); console.log(`브리지: 시작함 (${BRIDGE_PORT})`); }
+  const web = path.join(DEST, 'apps', 'web');
   if (await portOpen(WEB_PORT)) console.log(`대시보드: 이미 실행 중 (${WEB_PORT})`);
-  else { pids.web = spawnLogged('npm run dev', path.join(DEST, 'apps', 'web'), 'web.log'); console.log(`대시보드: 시작함 (${WEB_PORT}, 첫 화면까지 15초 정도)`); }
+  else if (opt('--dev')) { pids.web = spawnLogged('npm run dev', web, 'web.log'); console.log(`대시보드: 개발 모드로 시작함 (${WEB_PORT}, 첫 화면까지 15초 정도)`); }
+  else {
+    // 빌드한 결과로 띄움 (개발 모드보다 훨씬 가벼움). 빌드가 없거나 소스보다 오래됐으면 먼저 빌드
+    if (webBuildStale(web)) { console.log('대시보드: 빌드합니다 (1~2분)...'); run('npm run build', web); }
+    pids.web = spawnLogged(`npx next start --port ${WEB_PORT} --hostname 127.0.0.1`, web, 'web.log');
+    console.log(`대시보드: 시작함 (${WEB_PORT})`);
+  }
   fs.mkdirSync(DATA, { recursive: true }); fs.writeFileSync(PIDS, JSON.stringify(pids));
   console.log(`열기: http://127.0.0.1:${WEB_PORT}   로그: ${LOGS}`);
   if (!opt('--no-browser')) {

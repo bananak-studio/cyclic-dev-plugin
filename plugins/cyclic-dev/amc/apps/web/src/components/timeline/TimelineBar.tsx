@@ -2,7 +2,8 @@
 
 import { useSessionStore } from '@/stores/session-store';
 import { EVENT_KO, timeKo } from '@/lib/describe';
-import { L } from '@/lib/i18n';
+import { useMemo } from 'react';
+import { L, useLang } from '@/lib/i18n';
 
 const DOT: Record<string, string> = {
   agent_registered: '#4f46e5',
@@ -18,6 +19,24 @@ const LEGEND = ['agent_registered', 'agent_message_sent', 'tool_called', 'file_e
 /** 시간 흐름에 따라 일이 몰린 구간을 점으로 */
 export function TimelineBar() {
   const events = useSessionStore((s) => s.events);
+  const lang = useLang();
+  // [local] 점을 이벤트마다 그리면 5,000개가 매번 다시 그려져 화면이 무거워짐 → 200칸 × 종류별로 묶어 그림
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const dots = useMemo(() => {
+    if (events.length < 2) return [];
+    const first = new Date(events[0].timestamp).getTime();
+    const span = Math.max(new Date(events[events.length - 1].timestamp).getTime() - first, 1);
+    const BINS = 200;
+    const map = new Map<string, { pct: number; type: string; n: number; at: string }>();
+    for (const ev of events) {
+      const bin = Math.min(BINS - 1, Math.floor(((new Date(ev.timestamp).getTime() - first) / span) * BINS));
+      const key = `${bin}:${ev.event_type}`;
+      const d = map.get(key);
+      if (d) d.n++;
+      else map.set(key, { pct: ((bin + 0.5) / BINS) * 100, type: ev.event_type, n: 1, at: ev.timestamp });
+    }
+    return Array.from(map.values());
+  }, [events, lang]);
 
   if (events.length < 2) {
     return (
@@ -50,19 +69,14 @@ export function TimelineBar() {
         </div>
       </div>
       <div className="relative h-8 bg-slate-50 rounded-xl ring-1 ring-slate-100 overflow-hidden">
-        {events.map((event, i) => {
-          const ts = new Date(event.timestamp).getTime();
-          const pct = ((ts - firstTs) / duration) * 100;
-          const color = DOT[event.event_type] ?? '#cbd5e1';
-          return (
-            <div
-              key={`${event.event_id}-${i}`}
-              className="absolute top-1/2 -translate-y-1/2 w-2 h-2 rounded-full"
-              style={{ left: `calc(${pct}% - 4px)`, backgroundColor: color, opacity: 0.75 }}
-              title={`${EVENT_KO[event.event_type] ?? event.event_type} · ${timeKo(event.timestamp)}`}
-            />
-          );
-        })}
+        {dots.map((d) => (
+          <div
+            key={`${d.pct}-${d.type}`}
+            className="absolute top-1/2 -translate-y-1/2 w-2 h-2 rounded-full"
+            style={{ left: `calc(${d.pct}% - 4px)`, backgroundColor: DOT[d.type] ?? '#cbd5e1', opacity: 0.75 }}
+            title={`${EVENT_KO[d.type] ?? d.type} · ${timeKo(d.at)}${d.n > 1 ? L(` 외 ${d.n - 1}건`, ` +${d.n - 1} more`) : ''}`}
+          />
+        ))}
       </div>
     </section>
   );

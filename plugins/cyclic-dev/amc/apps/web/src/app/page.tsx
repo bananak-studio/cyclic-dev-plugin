@@ -24,6 +24,8 @@ import { TeamTitle } from '@/components/dashboard/TeamTitle';
 import { useTeamTitle } from '@/lib/title';
 import { LangToggle } from '@/components/dashboard/LangToggle';
 import { L, useLang } from '@/lib/i18n';
+import { LayoutGrid } from '@/components/dashboard/LayoutGrid';
+import { setLayoutEditing, useLayoutEditing } from '@/lib/layout';
 
 
 export default function DashboardPage() {
@@ -33,6 +35,7 @@ export default function DashboardPage() {
   useEffect(() => { hydrate(); }, [hydrate]);
   const { title, save: saveTitle } = useTeamTitle();
   const lang = useLang();
+  const editingLayout = useLayoutEditing();
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
   return (
@@ -55,6 +58,12 @@ export default function DashboardPage() {
           <AttentionBell title={title} />
           <LangToggle />
           <ViewToggle view={view} onChange={setView} />
+          <button onClick={() => setLayoutEditing(!editingLayout)}
+            title={L('가운데 카드의 순서·너비·숨김을 바꿉니다', 'Rearrange, resize or hide the cards')}
+            className={`px-3 h-9 text-[13px] font-semibold rounded-xl transition-colors ${
+              editingLayout ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
+            {editingLayout ? L('✅ 배치 완료', '✅ Done') : L('✏️ 배치', '✏️ Layout')}
+          </button>
           <button
             onClick={toggleInspector}
             className={`px-3.5 h-9 text-[13px] font-semibold rounded-xl transition-colors ${
@@ -77,54 +86,39 @@ export default function DashboardPage() {
         {/* 가운데 */}
         <main className="flex-1 overflow-y-auto">
           <div className="p-5 space-y-5 max-w-[1600px] mx-auto">
-            <WorkflowStrip />
-            <ForecastCard />
-            {(view === '3d' || view === 'split') && (
-              <section>
-                <div className="flex items-center justify-between mb-2.5 px-1 gap-3">
-                  <div>
-                    <h2 className="text-[15px] font-bold text-slate-800">{L('가상 사무실', 'Virtual office')}</h2>
-                    <p className="text-[12px] text-slate-400">{L('팀원을 누르면 오른쪽에 자세히 나옵니다', 'Click a member to see details on the right')}</p>
+            {/* [local] 카드 배치는 사용자가 바꿀 수 있음 (머리글의 ✏️ 배치) */}
+            <LayoutGrid cards={[
+              { id: 'workflow', title: () => L('진행 단계', 'Workflow stages'), span: 2, show: true, render: () => <WorkflowStrip /> },
+              { id: 'forecast', title: () => L('예상 남은 시간', 'Time estimate'), span: 2, show: true, render: () => <ForecastCard /> },
+              { id: 'office', title: () => L('가상 사무실', 'Virtual office'), span: 2, show: view === '3d' || view === 'split', render: () => (
+                <section>
+                  <div className="flex items-center justify-between mb-2.5 px-1 gap-3">
+                    <div>
+                      <h2 className="text-[15px] font-bold text-slate-800">{L('가상 사무실', 'Virtual office')}</h2>
+                      <p className="text-[12px] text-slate-400">{L('팀원을 누르면 오른쪽에 자세히 나옵니다', 'Click a member to see details on the right')}</p>
+                    </div>
+                    <div className="flex p-1 rounded-xl bg-slate-100">
+                      {([['modern', L('✨ 기본', '✨ Classic')], ['retro', L('👾 픽셀 사무실', '👾 Pixel office')]] as const).map(([v, label]) => (
+                        <button key={v} onClick={() => setOfficeStyle(v)}
+                          className={`px-3 h-7 text-[12.5px] rounded-lg font-semibold transition-all ${
+                            officeStyle === v ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
+                          {label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  <div className="flex p-1 rounded-xl bg-slate-100">
-                    {([['modern', L('✨ 기본', '✨ Classic')], ['retro', L('👾 픽셀 사무실', '👾 Pixel office')]] as const).map(([v, label]) => (
-                      <button key={v} onClick={() => setOfficeStyle(v)}
-                        className={`px-3 h-7 text-[12.5px] rounded-lg font-semibold transition-all ${
-                          officeStyle === v ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                {officeStyle === 'modern' ? (
-                  <ModernOffice />
-                ) : (
-                  // 예전 레트로 사무실(PixelOfficeWrapper)은 코드만 남겨 둠
-                  <PastelPixelOffice />
-                )}
-              </section>
-            )}
-
-            {/* 사무실 화면에서는 사무실에 이미 팀원이 나오므로 카드 목록은 분석 화면에서만 */}
-            {view === 'dashboard' && <TeamNow />}
-
-            {(view === 'dashboard' || view === 'split') && (
-              <>
-                <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-                  <ActivityFeed />
-                  <CommunicationGraph worldState={worldState} />
-                </div>
-
-                <BehaviorInsights />
-
-                <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-                  <FileActivityInspector worldState={worldState} />
-                  <EventLog />
-                </div>
-
-                <TimelineBar />
-              </>
-            )}
+                  {officeStyle === 'modern' ? <ModernOffice /> : <PastelPixelOffice />}
+                </section>
+              ) },
+              // 사무실 화면에서는 사무실에 이미 팀원이 나오므로 카드 목록은 분석 화면에서만
+              { id: 'team', title: () => L('팀원 카드', 'Team cards'), span: 2, show: view === 'dashboard', render: () => <TeamNow /> },
+              { id: 'activity', title: () => L('활동 기록', 'Activity feed'), span: 1, show: view !== '3d', render: () => <ActivityFeed /> },
+              { id: 'comms', title: () => L('누가 누구와 이야기했나', 'Who talked to whom'), span: 1, show: view !== '3d', render: () => <CommunicationGraph worldState={worldState} /> },
+              { id: 'insights', title: () => L('행동 분석', 'Behavior insights'), span: 2, show: view !== '3d', render: () => <BehaviorInsights /> },
+              { id: 'files', title: () => L('파일 작업', 'File activity'), span: 1, show: view !== '3d', render: () => <FileActivityInspector worldState={worldState} /> },
+              { id: 'events', title: () => L('이벤트 기록', 'Event log'), span: 1, show: view !== '3d', render: () => <EventLog /> },
+              { id: 'timeline', title: () => L('타임라인', 'Timeline'), span: 2, show: view !== '3d', render: () => <TimelineBar /> },
+            ]} />
           </div>
         </main>
 
