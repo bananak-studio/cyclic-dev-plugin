@@ -5,6 +5,7 @@ import { STATUS_KO, TONE_TEXT, agoKo } from '@/lib/describe';
 import { useNow, useTeam, type Member } from '@/lib/team';
 import { useUIStore } from '@/stores/ui-store';
 import { isFinished } from '@/lib/rooms';
+import { L, N } from '@/lib/i18n';
 
 /** 팀원별로 "지금 무엇을 하고 있는지"를 한국어 문장으로 보여 주는 카드.
  *  일을 마친 팀원(서브에이전트는 끝나면 종료됨)은 아래 "끝낸 팀원" 묶음으로 따로 모아 접어 둠 */
@@ -21,18 +22,18 @@ export function TeamNow({ compact = false }: { compact?: boolean }) {
   return (
     <section>
       <div className="flex items-baseline justify-between mb-2.5 px-1">
-        <h2 className="text-[15px] font-bold text-slate-800">지금 팀이 하는 일</h2>
+        <h2 className="text-[15px] font-bold text-slate-800">{L('지금 팀이 하는 일', 'What the team is doing')}</h2>
         {active.length > limit && (
           <button onClick={() => setShowAll(v => !v)} className="text-[12px] font-semibold text-indigo-600 hover:text-indigo-800">
-            {showAll ? '접기' : `팀원 ${active.length - limit}명 더 보기`}
+            {showAll ? L('접기', 'Show less') : L(`팀원 ${active.length - limit}명 더 보기`, `Show ${N(active.length - limit, '명', 'more member')}`)}
           </button>
         )}
       </div>
       {active.length === 0 ? (
         <div className="rounded-2xl border-2 border-dashed border-slate-200 bg-white/60 py-10 text-center">
           <div className="text-3xl mb-2">🛋️</div>
-          <div className="text-[14px] font-semibold text-slate-600">지금 일하는 팀원이 없습니다</div>
-          <div className="text-[12px] text-slate-400 mt-1">순환형 워크플로를 시작하면 여기에 팀원이 나타납니다.</div>
+          <div className="text-[14px] font-semibold text-slate-600">{L('지금 일하는 팀원이 없습니다', 'No one is working right now')}</div>
+          <div className="text-[12px] text-slate-400 mt-1">{L('순환형 워크플로를 시작하면 여기에 팀원이 나타납니다.', 'Start a cyclic workflow and team members will show up here.')}</div>
         </div>
       ) : (
         <div className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(290px,1fr))]">
@@ -44,7 +45,7 @@ export function TeamNow({ compact = false }: { compact?: boolean }) {
           <button onClick={() => setShowDone(v => !v)}
             className="flex items-center gap-1.5 px-1 text-[13px] font-semibold text-slate-500 hover:text-slate-700">
             <span className={`inline-block transition-transform ${showDone ? 'rotate-90' : ''}`}>▸</span>
-            ✅ 일을 끝낸 팀원 {finished.length}명
+            ✅ {L(`일을 끝낸 팀원 ${finished.length}명`, `Finished: ${N(finished.length, '명', 'member')}`)}
           </button>
           {showDone && (
             <div className="mt-2.5 grid gap-3 grid-cols-[repeat(auto-fill,minmax(290px,1fr))]">
@@ -89,7 +90,7 @@ function MemberCard({ m, now }: { m: Member; now: number }) {
             <span className="text-[15px] font-bold text-slate-800 truncate">{m.role.label}</span>
           </div>
           <div className="text-[12px] text-slate-500 truncate">
-            {m.assignment ? <>맡은 일 · <span className="text-slate-700 font-medium">{m.assignment}</span></> : m.id === 'main' ? '팀 전체를 이끌고 일을 나눠 줌' : ' '}
+            {m.assignment ? <>{L('맡은 일', 'Task')} · <span className="text-slate-700 font-medium">{m.assignment}</span></> : m.id === 'main' ? L('팀 전체를 이끌고 일을 나눠 줌', 'Leads the team and hands out work') : ' '}
           </div>
         </div>
         <span className={`flex-shrink-0 px-2 py-0.5 rounded-full text-[11px] font-bold ring-1 ${st.chip}`}>{st.label}</span>
@@ -98,15 +99,15 @@ function MemberCard({ m, now }: { m: Member; now: number }) {
       <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2.5 min-h-[44px] flex items-start gap-2">
         <span className="text-[16px] leading-5 flex-shrink-0">{m.now?.icon ?? '⏳'}</span>
         <span className={`text-[13.5px] leading-5 font-medium break-words ${m.now ? TONE_TEXT[m.now.tone] : 'text-slate-400'}`}>
-          {m.now?.text ?? '준비 중'}
+          {m.now?.text ?? L('준비 중', 'Getting ready')}
         </span>
       </div>
 
       <div className="mt-2.5 flex items-center gap-3 text-[11.5px] text-slate-400">
         {m.nowAt && <span>{agoKo(m.nowAt, now)}</span>}
-        <span>도구 {m.toolCalls}회</span>
-        {m.files.length > 0 && <span title={m.files.join(', ')}>파일 {m.files.length}개 수정</span>}
-        {m.fails > 0 && <span className="text-rose-500">실패 {m.fails}회</span>}
+        <span>{L(`도구 ${m.toolCalls}회`, `${N(m.toolCalls, '회', 'tool call')}`)}</span>
+        {m.files.length > 0 && <span title={m.files.join(', ')}>{L(`파일 ${m.files.length}개 수정`, `${N(m.files.length, '개', 'file')} edited`)}</span>}
+        {m.fails > 0 && <span className="text-rose-500">{L(`실패 ${m.fails}회`, `${N(m.fails, '회', 'failure')}`)}</span>}
       </div>
     </button>
   );

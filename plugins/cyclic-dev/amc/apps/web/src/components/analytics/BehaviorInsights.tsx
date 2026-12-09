@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useSessionStore } from '@/stores/session-store';
 import type { CanonicalEvent } from '@amc/shared';
 import { roleOf } from '@/lib/describe';
+import { L, N, useLang } from '@/lib/i18n';
 
 function pl(ev: CanonicalEvent): Record<string, unknown> {
   return (ev.payload ?? {}) as Record<string, unknown>;
@@ -131,21 +132,21 @@ function analyzeEvents(events: CanonicalEvent[]) {
     for (const [key, count] of a.repetitions) {
       if (count >= 5) {
         anomalies.push({ agentId: a.id, agentName: a.name, type: 'loop', severity: 'warning',
-          description: `${key.split(':')[1]} 파일에 ${key.split(':')[0]}을(를) ${count}번 반복` });
+          description: L(`${key.split(':')[1]} 파일에 ${key.split(':')[0]}을(를) ${count}번 반복`, `${key.split(':')[0]} on ${key.split(':')[1]} repeated ${count} times`) });
       }
     }
     const total = a.toolSuccess + a.toolFail;
     if (total >= 5 && a.toolFail / total > 0.3) {
       anomalies.push({ agentId: a.id, agentName: a.name, type: 'high_failure', severity: 'warning',
-        description: `도구 실패율 ${Math.round(a.toolFail / total * 100)}% (${total}번 중 ${a.toolFail}번 실패)` });
+        description: L(`도구 실패율 ${Math.round(a.toolFail / total * 100)}% (${total}번 중 ${a.toolFail}번 실패)`, `Tool failure rate ${Math.round(a.toolFail / total * 100)}% (${a.toolFail} of ${total} failed)`) });
     }
     if (a.toolCalls > 10 && a.messagesSent === 0 && agents.size > 1) {
       anomalies.push({ agentId: a.id, agentName: a.name, type: 'no_communication', severity: 'info',
-        description: `도구 ${a.toolCalls}번 사용, 대화 0건 — 혼자 일하는 중` });
+        description: L(`도구 ${a.toolCalls}번 사용, 대화 0건 — 혼자 일하는 중`, `${a.toolCalls} tool calls, 0 messages — working alone`) });
     }
     if (a.filesRead.size > 10 && a.filesEdited.size === 0) {
       anomalies.push({ agentId: a.id, agentName: a.name, type: 'over_reading', severity: 'info',
-        description: `파일 ${a.filesRead.size}개를 읽기만 하고 고치지 않음` });
+        description: L(`파일 ${a.filesRead.size}개를 읽기만 하고 고치지 않음`, `Read ${a.filesRead.size} files without editing any`) });
     }
   }
 
@@ -170,14 +171,16 @@ const DEFAULT_TOOL_COLOR = { bg: 'bg-slate-100', text: 'text-slate-600', bar: 'b
 export function BehaviorInsights() {
   const events = useSessionStore(s => s.events);
   const [expandedAgent, setExpandedAgent] = useState<string | null>(null);
+  const lang = useLang();
 
-  const { agents, anomalies, hotspots, topComms } = useMemo(() => analyzeEvents(events), [events]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const { agents, anomalies, hotspots, topComms } = useMemo(() => analyzeEvents(events), [events, lang]);
 
   if (agents.length === 0) {
     return (
       <div className="amc-card p-8 text-center">
         <div className="text-slate-300 text-3xl mb-2">~</div>
-        <div className="text-slate-400 text-[13px]">아직 분석할 활동이 없습니다</div>
+        <div className="text-slate-400 text-[13px]">{L('아직 분석할 활동이 없습니다', 'No activity to analyze yet')}</div>
       </div>
     );
   }
@@ -194,16 +197,16 @@ export function BehaviorInsights() {
       <div className="amc-card p-5">
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h3 className="amc-card-title">팀원별 일하는 방식</h3>
-            <p className="text-[12px] text-slate-400">기록 {events.length.toLocaleString()}건을 분석했습니다</p>
+            <h3 className="amc-card-title">{L('팀원별 일하는 방식', 'How each member works')}</h3>
+            <p className="text-[12px] text-slate-400">{L(`기록 ${events.length.toLocaleString()}건을 분석했습니다`, `Analyzed ${events.length.toLocaleString()} records`)}</p>
           </div>
         </div>
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-          <KPI label="팀원" value={agents.length} icon="👥" iconBg="bg-indigo-50" />
-          <KPI label="도구 사용" value={totalTools} icon="🛠️" iconBg="bg-sky-50" />
-          <KPI label="성공률" value={`${successRate}%`} icon={successRate >= 90 ? '✅' : '⚠️'} iconBg={successRate >= 90 ? 'bg-emerald-50' : 'bg-rose-50'} />
-          <KPI label="대화" value={totalMessages} icon="💬" iconBg="bg-violet-50" />
-          <KPI label="고친 파일" value={totalFiles} icon="📝" iconBg="bg-amber-50" />
+          <KPI label={L('팀원', 'Members')} value={agents.length} icon="👥" iconBg="bg-indigo-50" />
+          <KPI label={L('도구 사용', 'Tool calls')} value={totalTools} icon="🛠️" iconBg="bg-sky-50" />
+          <KPI label={L('성공률', 'Success rate')} value={`${successRate}%`} icon={successRate >= 90 ? '✅' : '⚠️'} iconBg={successRate >= 90 ? 'bg-emerald-50' : 'bg-rose-50'} />
+          <KPI label={L('대화', 'Messages')} value={totalMessages} icon="💬" iconBg="bg-violet-50" />
+          <KPI label={L('고친 파일', 'Files edited')} value={totalFiles} icon="📝" iconBg="bg-amber-50" />
         </div>
       </div>
 
@@ -211,7 +214,7 @@ export function BehaviorInsights() {
       {anomalies.length > 0 && (
         <div className="bg-amber-50/70 ring-1 ring-amber-200 rounded-2xl p-4">
           <div className="text-[14px] font-bold text-amber-800 mb-2">
-            살펴볼 점 {anomalies.length}건
+            {L(`살펴볼 점 ${anomalies.length}건`, `${anomalies.length} to look into`)}
           </div>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-1.5">
             {anomalies.map((a, i) => (
@@ -236,8 +239,8 @@ export function BehaviorInsights() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Agent Profiles — 2 columns wide */}
         <div className="lg:col-span-2 amc-card p-5">
-          <div className="amc-card-title mb-1">팀원 카드</div>
-          <div className="text-[12px] text-slate-400 mb-3">왼쪽 숫자는 도구 성공률, 누르면 자세히</div>
+          <div className="amc-card-title mb-1">{L('팀원 카드', 'Member cards')}</div>
+          <div className="text-[12px] text-slate-400 mb-3">{L('왼쪽 숫자는 도구 성공률, 누르면 자세히', 'Left number is tool success rate; click for details')}</div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
             {agents.sort((a, b) => b.toolCalls - a.toolCalls).map(a => {
               const total = a.toolSuccess + a.toolFail;
@@ -262,8 +265,9 @@ export function BehaviorInsights() {
                       <div className="flex-1 min-w-0">
                         <div className="text-[13.5px] font-bold text-slate-800 truncate">{roleOf(a.name).emoji} {roleOf(a.name).label}</div>
                         <div className="text-[10px] text-slate-400">
-                          도구 {a.toolCalls}회 · 파일 {a.filesEdited.size}개 · 대화 {a.messagesSent}건
-                          {activeTime > 0 && ` · ${activeTime >= 60 ? `${Math.round(activeTime / 60)}분` : `${activeTime}초`}`}
+                          {L(`도구 ${a.toolCalls}회 · 파일 ${a.filesEdited.size}개 · 대화 ${a.messagesSent}건`,
+                            `${N(a.toolCalls, '', 'tool call')} · ${N(a.filesEdited.size, '', 'file')} · ${N(a.messagesSent, '', 'message')}`)}
+                          {activeTime > 0 && ` · ${activeTime >= 60 ? L(`${Math.round(activeTime / 60)}분`, `${Math.round(activeTime / 60)} min`) : L(`${activeTime}초`, `${activeTime} sec`)}`}
                         </div>
                       </div>
                     </div>
@@ -304,17 +308,17 @@ export function BehaviorInsights() {
                       {/* Files */}
                       {a.filesEdited.size > 0 && (
                         <div>
-                          <div className="text-[11px] text-slate-500 font-bold mb-0.5">고친 파일</div>
+                          <div className="text-[11px] text-slate-500 font-bold mb-0.5">{L('고친 파일', 'Files edited')}</div>
                           <div className="text-[10px] text-slate-500 font-mono leading-relaxed">
-                            {[...a.filesEdited].slice(0, 6).join(', ')}{a.filesEdited.size > 6 ? ` 외 ${a.filesEdited.size - 6}개` : ''}
+                            {[...a.filesEdited].slice(0, 6).join(', ')}{a.filesEdited.size > 6 ? L(` 외 ${a.filesEdited.size - 6}개`, ` +${a.filesEdited.size - 6} more`) : ''}
                           </div>
                         </div>
                       )}
                       {/* Stats grid */}
                       <div className="grid grid-cols-3 gap-1 text-center">
-                        <MiniStat label="성공률" value={`${sr}%`} />
-                        <MiniStat label="막힘" value={a.blockedCount} />
-                        <MiniStat label="대화 상대" value={a.uniqueContacts.size} />
+                        <MiniStat label={L('성공률', 'Success')} value={`${sr}%`} />
+                        <MiniStat label={L('막힘', 'Blocked')} value={a.blockedCount} />
+                        <MiniStat label={L('대화 상대', 'Contacts')} value={a.uniqueContacts.size} />
                       </div>
                     </div>
                   )}
@@ -329,7 +333,7 @@ export function BehaviorInsights() {
           {/* File Hotspots */}
           {hotspots.length > 0 && (
             <div className="amc-card p-5">
-              <div className="amc-card-title mb-3">많이 고친 파일</div>
+              <div className="amc-card-title mb-3">{L('많이 고친 파일', 'Most edited files')}</div>
               <div className="space-y-1.5">
                 {hotspots.map(([file, data]) => {
                   const maxEdits = Math.max(...hotspots.map(h => h[1].edits));
@@ -358,7 +362,7 @@ export function BehaviorInsights() {
           {/* Communication Flow */}
           {topComms.length > 0 && (
             <div className="amc-card p-5">
-              <div className="amc-card-title mb-3">대화가 많이 오간 사이</div>
+              <div className="amc-card-title mb-3">{L('대화가 많이 오간 사이', 'Most active conversations')}</div>
               <div className="space-y-1.5">
                 {topComms.map(([pair, count]) => {
                   const [from, to] = pair.split('→');
@@ -391,12 +395,12 @@ export function BehaviorInsights() {
 
 function getBadges(a: AgentProfile): { text: string; color: string }[] {
   const badges: { text: string; color: string }[] = [];
-  if (a.blockedCount > 0) badges.push({ text: `막힘 ${a.blockedCount}회`, color: 'bg-red-100 text-red-600' });
-  if (a.readBeforeEditRatio > 2) badges.push({ text: '꼼꼼히 읽고 고침', color: 'bg-blue-100 text-blue-600' });
-  if (a.readBeforeEditRatio === 0 && a.filesEdited.size > 0) badges.push({ text: '바로 고침', color: 'bg-amber-100 text-amber-600' });
-  if (a.uniqueContacts.size >= 3) badges.push({ text: '협업 많음', color: 'bg-green-100 text-green-600' });
-  if (a.messagesSent === 0 && a.toolCalls > 5) badges.push({ text: '혼자 일함', color: 'bg-slate-200 text-slate-500' });
-  if (a.toolCalls > 0 && a.toolFail === 0) badges.push({ text: '실패 없음', color: 'bg-emerald-100 text-emerald-600' });
+  if (a.blockedCount > 0) badges.push({ text: L(`막힘 ${a.blockedCount}회`, `Blocked ${a.blockedCount}×`), color: 'bg-red-100 text-red-600' });
+  if (a.readBeforeEditRatio > 2) badges.push({ text: L('꼼꼼히 읽고 고침', 'Reads before editing'), color: 'bg-blue-100 text-blue-600' });
+  if (a.readBeforeEditRatio === 0 && a.filesEdited.size > 0) badges.push({ text: L('바로 고침', 'Edits right away'), color: 'bg-amber-100 text-amber-600' });
+  if (a.uniqueContacts.size >= 3) badges.push({ text: L('협업 많음', 'Highly collaborative'), color: 'bg-green-100 text-green-600' });
+  if (a.messagesSent === 0 && a.toolCalls > 5) badges.push({ text: L('혼자 일함', 'Works alone'), color: 'bg-slate-200 text-slate-500' });
+  if (a.toolCalls > 0 && a.toolFail === 0) badges.push({ text: L('실패 없음', 'No failures'), color: 'bg-emerald-100 text-emerald-600' });
   return badges;
 }
 

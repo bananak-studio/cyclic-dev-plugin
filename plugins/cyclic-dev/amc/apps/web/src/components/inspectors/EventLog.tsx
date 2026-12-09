@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useSessionStore } from '@/stores/session-store';
 import { EVENT_KO, buildNameMap, describeEvent, roleOf, timeKo } from '@/lib/describe';
+import { L, useLang } from '@/lib/i18n';
 
 const TYPE_CHIP: Record<string, string> = {
   agent_registered: 'bg-indigo-50 text-indigo-700',
@@ -19,7 +20,9 @@ const TYPE_CHIP: Record<string, string> = {
 export function EventLog() {
   const events = useSessionStore((s) => s.events);
   const [filter, setFilter] = useState<string>('');
+  const lang = useLang();
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const rows = useMemo(() => {
     const names = buildNameMap(events);
     const f = filter.trim().toLowerCase();
@@ -29,23 +32,23 @@ export function EventLog() {
       const who = roleOf(names.get(ev.agent_id ?? 'main') ?? ev.agent_id ?? 'main');
       const d = describeEvent(ev, names);
       const typeKo = EVENT_KO[ev.event_type] ?? ev.event_type;
-      const text = d?.text ?? (ev.event_type === 'tool_result' ? '완료' : '');
+      const text = d?.text ?? (ev.event_type === 'tool_result' ? L('완료', 'Done') : '');
       if (f && !`${typeKo} ${ev.event_type} ${who.label} ${text}`.toLowerCase().includes(f)) continue;
       out.push({ ev, who, typeKo, text });
     }
     return out;
-  }, [events, filter]);
+  }, [events, filter, lang]);
 
   return (
     <section className="amc-card flex flex-col" style={{ height: 380 }}>
       <div className="px-5 pt-4 pb-3 flex items-center justify-between gap-3 border-b border-slate-100">
         <div>
-          <h3 className="amc-card-title">전체 기록</h3>
-          <p className="text-[12px] text-slate-400">최근 것부터, 성공한 도구 결과까지 모두</p>
+          <h3 className="amc-card-title">{L('전체 기록', 'Full log')}</h3>
+          <p className="text-[12px] text-slate-400">{L('최근 것부터, 성공한 도구 결과까지 모두', 'Newest first, including successful tool results')}</p>
         </div>
         <input
           type="text"
-          placeholder="찾기 (예: 개발, 실패, 메시지)"
+          placeholder={L('찾기 (예: 개발, 실패, 메시지)', 'Search (e.g. developer, failed, message)')}
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
           className="text-[13px] bg-slate-50 rounded-lg px-3 h-8 w-52 text-slate-700 placeholder-slate-400 ring-1 ring-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-300"
@@ -62,7 +65,7 @@ export function EventLog() {
         ))}
         {rows.length === 0 && (
           <div className="text-slate-400 text-[13px] text-center py-10">
-            {filter ? '찾는 기록이 없습니다' : '아직 기록이 없습니다'}
+            {filter ? L('찾는 기록이 없습니다', 'No matching records') : L('아직 기록이 없습니다', 'No records yet')}
           </div>
         )}
       </div>

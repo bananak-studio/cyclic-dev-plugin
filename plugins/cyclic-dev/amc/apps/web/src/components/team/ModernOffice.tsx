@@ -5,6 +5,7 @@ import { STATUS_KO, agoKo } from '@/lib/describe';
 import { HOME, ROOMS, roomOf, type Room, type RoomId } from '@/lib/rooms';
 import { useNow, useTeam, type Member } from '@/lib/team';
 import { useUIStore } from '@/stores/ui-store';
+import { L, N } from '@/lib/i18n';
 
 /** 기본 사무실: 방은 카드, 팀원은 아바타 + 말풍선 */
 export function ModernOffice() {
@@ -41,7 +42,7 @@ export function ModernOffice() {
       {home.length > 0 && (
         <div className="mt-3 flex justify-end">
           <span className="px-3 py-1 rounded-full bg-white/80 ring-1 ring-slate-200/70 text-[12px] font-semibold text-emerald-700">
-            {HOME.emoji} 칼퇴 {home.length}명
+            {HOME.emoji} {L(`칼퇴 ${home.length}명`, `Clocked out: ${home.length}`)}
           </span>
         </div>
       )}
@@ -68,7 +69,7 @@ function RoomCard({ room, people, now, className }: { room: Room; people: Member
           <p className="text-[11.5px] text-slate-400">{room.real}</p>
         </div>
         <span className="ml-auto px-2 py-0.5 rounded-full text-[11.5px] font-bold"
-          style={{ background: room.hex + '14', color: room.hex }}>{people.length}명</span>
+          style={{ background: room.hex + '14', color: room.hex }}>{N(people.length, '명', 'person', 'people')}</span>
       </header>
 
       <div className="px-3 pb-4 pt-1 min-h-[150px] flex flex-wrap content-start gap-x-3 gap-y-4">

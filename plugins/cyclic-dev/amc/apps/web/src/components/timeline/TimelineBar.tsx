@@ -2,6 +2,7 @@
 
 import { useSessionStore } from '@/stores/session-store';
 import { EVENT_KO, timeKo } from '@/lib/describe';
+import { L } from '@/lib/i18n';
 
 const DOT: Record<string, string> = {
   agent_registered: '#4f46e5',
@@ -21,7 +22,7 @@ export function TimelineBar() {
   if (events.length < 2) {
     return (
       <section className="amc-card px-5 py-4 text-[13px] text-slate-400 text-center">
-        기록이 쌓이면 시간 흐름이 여기에 나타납니다
+        {L('기록이 쌓이면 시간 흐름이 여기에 나타납니다', 'The timeline appears here once activity builds up')}
       </section>
     );
   }
@@ -34,9 +35,11 @@ export function TimelineBar() {
   return (
     <section className="amc-card px-5 py-4">
       <div className="flex items-center gap-3 mb-3 flex-wrap">
-        <h3 className="amc-card-title">시간 흐름</h3>
+        <h3 className="amc-card-title">{L('시간 흐름', 'Timeline')}</h3>
         <span className="text-[12px] text-slate-400">
-          {timeKo(firstTs)} ~ {timeKo(lastTs)} · 약 {min > 0 ? `${min}분` : `${Math.round(duration / 1000)}초`}
+          {timeKo(firstTs)} ~ {timeKo(lastTs)} · {min > 0
+            ? L(`약 ${min}분`, `about ${min} min`)
+            : L(`약 ${Math.round(duration / 1000)}초`, `about ${Math.round(duration / 1000)} sec`)}
         </span>
         <div className="flex gap-3 ml-auto flex-wrap">
           {LEGEND.map(k => (

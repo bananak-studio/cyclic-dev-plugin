@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useSessionStore } from '@/stores/session-store';
 import { buildNameMap, describeMessage, roleOf, STATUS_KO, timeKo, TONE_TEXT, type Phrase } from '@/lib/describe';
 import { useTeam } from '@/lib/team';
+import { L, N, useLang } from '@/lib/i18n';
 
 type Tab = 'board' | 'talk' | 'issue' | 'numbers';
 
@@ -12,6 +13,7 @@ export function ScrumPanel() {
   const events = useSessionStore(s => s.events);
   const { members } = useTeam();
   const [tab, setTab] = useState<Tab>('board');
+  const lang = useLang();
 
   const data = useMemo(() => {
     const names = buildNameMap(events);
@@ -28,31 +30,31 @@ export function ScrumPanel() {
         }
       }
       if (ev.event_type === 'tool_result' && p.success === false) {
-        issues.push({ id: ev.event_id, time: timeKo(ev.timestamp), who: from.label, text: `${String(p.tool_name ?? '도구')} 실행 실패`, kind: 'fail' });
+        issues.push({ id: ev.event_id, time: timeKo(ev.timestamp), who: from.label, text: L(`${String(p.tool_name ?? '도구')} 실행 실패`, `${String(p.tool_name ?? 'Tool')} failed`), kind: 'fail' });
       }
       if (ev.event_type === 'agent_completed' && p.success === false) {
-        issues.push({ id: ev.event_id, time: timeKo(ev.timestamp), who: from.label, text: '일을 끝내지 못하고 멈춤', kind: 'stop' });
+        issues.push({ id: ev.event_id, time: timeKo(ev.timestamp), who: from.label, text: L('일을 끝내지 못하고 멈춤', 'Stopped before finishing'), kind: 'stop' });
       }
     }
     return { talks, issues };
-  }, [events]);
+  }, [events, lang]);   // lang: 문구를 지금 언어로 다시 만듦
 
   const done = members.filter(m => m.status === 'done').length;
   const pct = members.length ? Math.round((done / members.length) * 100) : 0;
 
   const tabs: { id: Tab; label: string; count?: number }[] = [
-    { id: 'board', label: '팀원', count: members.length },
-    { id: 'talk', label: '대화', count: data.talks.length },
-    { id: 'issue', label: '문제', count: data.issues.length },
-    { id: 'numbers', label: '숫자' },
+    { id: 'board', label: L('팀원', 'Team'), count: members.length },
+    { id: 'talk', label: L('대화', 'Talk'), count: data.talks.length },
+    { id: 'issue', label: L('문제', 'Issues'), count: data.issues.length },
+    { id: 'numbers', label: L('숫자', 'Stats') },
   ];
 
   return (
     <div className="flex flex-col h-full">
       <div className="px-5 pt-5 pb-4 border-b border-slate-100">
-        <h2 className="text-[15px] font-bold text-slate-800">진행 현황</h2>
+        <h2 className="text-[15px] font-bold text-slate-800">{L('진행 현황', 'Progress')}</h2>
         <div className="mt-3 flex items-center justify-between text-[12px] text-slate-500 mb-1.5">
-          <span>일을 마친 팀원 {done} / {members.length}명</span>
+          <span>{L(`일을 마친 팀원 ${done} / ${members.length}명`, `Members done: ${done} / ${members.length}`)}</span>
           <span className="font-bold text-slate-700">{pct}%</span>
         </div>
         <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
@@ -73,7 +75,7 @@ export function ScrumPanel() {
       <div className="flex-1 overflow-y-auto p-3">
         {tab === 'board' && (
           <div className="space-y-2">
-            {members.length === 0 && <Empty text="아직 팀원이 없습니다" />}
+            {members.length === 0 && <Empty text={L('아직 팀원이 없습니다', 'No team members yet')} />}
             {members.map(m => {
               const st = STATUS_KO[m.status];
               return (
@@ -83,7 +85,7 @@ export function ScrumPanel() {
                     <span className="text-[13.5px] font-bold text-slate-800 flex-1 truncate">{m.role.label}</span>
                     <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ring-1 ${st.chip}`}>{st.label}</span>
                   </div>
-                  {m.assignment && <div className="text-[12px] text-slate-500 mt-1">맡은 일 · {m.assignment}</div>}
+                  {m.assignment && <div className="text-[12px] text-slate-500 mt-1">{L('맡은 일', 'Task')} · {m.assignment}</div>}
                   {m.now && (
                     <div className={`text-[12.5px] mt-1 ${TONE_TEXT[m.now.tone]}`}>{m.now.icon} {m.now.text}</div>
                   )}
@@ -95,7 +97,7 @@ export function ScrumPanel() {
 
         {tab === 'talk' && (
           <div className="space-y-2">
-            {data.talks.length === 0 && <Empty text="아직 오간 대화가 없습니다" />}
+            {data.talks.length === 0 && <Empty text={L('아직 오간 대화가 없습니다', 'No messages yet')} />}
             {data.talks.slice().reverse().map(t => (
               <details key={t.id} className="group rounded-xl ring-1 ring-slate-200/70 bg-white px-3 py-2.5">
                 <summary className="list-none cursor-pointer">
@@ -108,13 +110,13 @@ export function ScrumPanel() {
                 <pre className="mt-2 text-[11.5px] text-slate-500 whitespace-pre-wrap break-words bg-slate-50 rounded-lg p-2 max-h-48 overflow-y-auto font-sans">{t.full}</pre>
               </details>
             ))}
-            {data.talks.length > 0 && <p className="text-[11px] text-slate-400 text-center pt-1">눌러서 원문 보기 (앞부분만 저장됨)</p>}
+            {data.talks.length > 0 && <p className="text-[11px] text-slate-400 text-center pt-1">{L('눌러서 원문 보기 (앞부분만 저장됨)', 'Click to see the original (only the start is saved)')}</p>}
           </div>
         )}
 
         {tab === 'issue' && (
           <div className="space-y-2">
-            {data.issues.length === 0 && <Empty text="막히거나 실패한 일이 없습니다 👍" />}
+            {data.issues.length === 0 && <Empty text={L('막히거나 실패한 일이 없습니다 👍', 'Nothing stuck or failed 👍')} />}
             {data.issues.slice().reverse().map(it => (
               <div key={it.id} className={`rounded-xl px-3 py-2.5 ring-1 ${
                 it.kind === 'reject' ? 'bg-amber-50 ring-amber-200' : 'bg-rose-50 ring-rose-200'}`}>
@@ -130,12 +132,12 @@ export function ScrumPanel() {
 
         {tab === 'numbers' && (
           <div className="grid grid-cols-2 gap-2">
-            <Stat label="팀원" value={`${members.length}명`} />
-            <Stat label="일하는 중" value={`${members.filter(m => m.status === 'working').length}명`} />
-            <Stat label="도구 사용" value={`${members.reduce((a, m) => a + m.toolCalls, 0)}회`} />
-            <Stat label="고친 파일" value={`${new Set(members.flatMap(m => m.files)).size}개`} />
-            <Stat label="오간 대화" value={`${data.talks.length}건`} />
-            <Stat label="문제" value={`${data.issues.length}건`} warn={data.issues.length > 0} />
+            <Stat label={L('팀원', 'Members')} value={N(members.length, '명', 'person', 'people')} />
+            <Stat label={L('일하는 중', 'Working')} value={N(members.filter(m => m.status === 'working').length, '명', 'person', 'people')} />
+            <Stat label={L('도구 사용', 'Tool calls')} value={L(`${members.reduce((a, m) => a + m.toolCalls, 0)}회`, `${members.reduce((a, m) => a + m.toolCalls, 0)}`)} />
+            <Stat label={L('고친 파일', 'Files edited')} value={L(`${new Set(members.flatMap(m => m.files)).size}개`, `${new Set(members.flatMap(m => m.files)).size}`)} />
+            <Stat label={L('오간 대화', 'Messages')} value={L(`${data.talks.length}건`, `${data.talks.length}`)} />
+            <Stat label={L('문제', 'Issues')} value={L(`${data.issues.length}건`, `${data.issues.length}`)} warn={data.issues.length > 0} />
           </div>
         )}
       </div>

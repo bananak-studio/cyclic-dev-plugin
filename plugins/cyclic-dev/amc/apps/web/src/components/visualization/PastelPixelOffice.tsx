@@ -8,6 +8,7 @@ import { useEffect, useRef } from 'react';
 import { ROOMS, isFinished, roomOf, type RoomId } from '@/lib/rooms';
 import { useTeam, type Member } from '@/lib/team';
 import { useUIStore } from '@/stores/ui-store';
+import { L, getLang } from '@/lib/i18n';
 
 const KF = (px: number, w = 700) => `${w} ${px}px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif`;
 
@@ -50,55 +51,56 @@ const PROP_SIZE: Record<PropKey, [number, number]> = {
   server: [56, 56], kanban: [56, 56], printer: [48, 48], arcade: [56, 56], cabinet: [48, 48],
 };
 /** 방 안 비품: 위치(방 기준), 자리(seat) 여부, 쓰러 올 때 설 곳과 바라볼 방향, 머무는 동안 띄울 말 */
-interface Prop { key: PropKey; x: number; y: number; seat?: boolean; use?: { dx: number; dy: number; face: Dir; say: string } }
+interface Prop { key: PropKey; x: number; y: number; seat?: boolean; use?: { dx: number; dy: number; face: Dir; say: () => string } }
 const P = (key: PropKey, x: number, y: number, extra: Partial<Prop> = {}): Prop => ({ key, x, y, ...extra });
-const useAt = (dx: number, dy: number, face: Dir, say: string) => ({ dx, dy, face, say });
+// 말은 그릴 때 지금 언어로 고른다(언어를 바꾸면 바로 반영)
+const useAt = (dx: number, dy: number, face: Dir, ko: string, en: string) => ({ dx, dy, face, say: () => L(ko, en) });
 
 const PROPS: Record<RoomId, Prop[]> = {
   command: [
     P('command', 24, 40, { seat: true }),
-    P('bookshelf', 120, 34, { use: useAt(24, 72, 'north', '📚 자료 찾는 중') }),
-    P('cooler', 214, 44, { use: useAt(24, 62, 'north', '💧 물 한 잔') }),
+    P('bookshelf', 120, 34, { use: useAt(24, 72, 'north', '📚 자료 찾는 중', '📚 Looking things up') }),
+    P('cooler', 214, 44, { use: useAt(24, 62, 'north', '💧 물 한 잔', '💧 Glass of water') }),
     P('plant', 16, 186),
     P('desk_wood', 112, 150, { seat: true }),
-    P('printer', 222, 160, { use: useAt(24, 58, 'north', '🖨️ 출력물 챙기는 중') }),
+    P('printer', 222, 160, { use: useAt(24, 58, 'north', '🖨️ 출력물 챙기는 중', '🖨️ Grabbing printouts') }),
   ],
   plan: [
-    P('whiteboard', 20, 36, { use: useAt(32, 76, 'north', '🖍️ 화이트보드에 끄적') }),
+    P('whiteboard', 20, 36, { use: useAt(32, 76, 'north', '🖍️ 화이트보드에 끄적', '🖍️ Doodling on the board') }),
     P('meeting', 120, 110, { seat: true }),
-    P('bookshelf', 232, 34, { use: useAt(24, 72, 'north', '📚 규정 찾는 중') }),
+    P('bookshelf', 232, 34, { use: useAt(24, 72, 'north', '📚 규정 찾는 중', '📚 Checking the rules') }),
     P('meeting', 210, 160, { seat: true }),
     P('plant', 20, 190),
     P('desk_minimal', 100, 30, { seat: true }),
-    P('kanban', 170, 34, { use: useAt(28, 66, 'north', '📌 칸반 카드 옮기는 중') }),
+    P('kanban', 170, 34, { use: useAt(28, 66, 'north', '📌 칸반 카드 옮기는 중', '📌 Moving kanban cards') }),
   ],
   dev: [
     P('desk', 16, 40, { seat: true }), P('desk_messy', 96, 40, { seat: true }), P('desk_rgb', 176, 40, { seat: true }),
     P('desk_stand', 16, 140, { seat: true }), P('desk_wood', 96, 140, { seat: true }), P('desk_minimal', 176, 140, { seat: true }),
-    P('server', 244, 40, { use: useAt(28, 66, 'north', '🖥️ 서버 로그 보는 중') }),
-    P('cooler', 252, 120, { use: useAt(24, 62, 'north', '💧 수분 보충') }),
+    P('server', 244, 40, { use: useAt(28, 66, 'north', '🖥️ 서버 로그 보는 중', '🖥️ Reading server logs') }),
+    P('cooler', 252, 120, { use: useAt(24, 62, 'north', '💧 수분 보충', '💧 Hydrating') }),
     P('plant', 252, 196),
   ],
   review: [
     P('review', 16, 40, { seat: true }), P('desk_wood', 110, 40, { seat: true }),
-    P('bookshelf', 220, 34, { use: useAt(24, 72, 'north', '📖 규칙 확인') }),
+    P('bookshelf', 220, 34, { use: useAt(24, 72, 'north', '📖 규칙 확인', '📖 Checking the rules') }),
     P('desk_stand', 60, 140, { seat: true }),
-    P('cabinet', 160, 150, { use: useAt(24, 58, 'north', '🗂️ 지난 검토 기록 찾는 중') }),
+    P('cabinet', 160, 150, { use: useAt(24, 58, 'north', '🗂️ 지난 검토 기록 찾는 중', '🗂️ Digging up old reviews') }),
     P('plant', 224, 186),
   ],
   qc: [
     P('bug', 16, 40, { seat: true }), P('desk_messy', 110, 40, { seat: true }),
-    P('cooler', 214, 44, { use: useAt(24, 62, 'north', '💧 잠깐 물') }),
+    P('cooler', 214, 44, { use: useAt(24, 62, 'north', '💧 잠깐 물', '💧 Quick water break') }),
     P('desk_rgb', 60, 140, { seat: true }), P('bug', 160, 140, { seat: true }),
     P('plant', 252, 190),
   ],
   lounge: [
-    P('coffee', 12, 34, { use: useAt(32, 76, 'north', '☕ 커피 내리는 중') }),
-    P('vending', 84, 30, { use: useAt(24, 78, 'north', '🍫 간식 고르는 중') }),
-    P('massage', 140, 34, { use: useAt(30, 60, 'south', '💆 안마 받는 중… 으어어') }),
-    P('arcade', 236, 30, { use: useAt(28, 64, 'north', '🕹️ 오락 한 판') }),
-    P('sofa', 12, 150, { use: useAt(48, 52, 'south', '🛋️ 멍때리는 중') }),
-    P('pingpong', 150, 150, { use: useAt(-6, 40, 'east', '🏓 탁구 한 판') }),
+    P('coffee', 12, 34, { use: useAt(32, 76, 'north', '☕ 커피 내리는 중', '☕ Brewing coffee') }),
+    P('vending', 84, 30, { use: useAt(24, 78, 'north', '🍫 간식 고르는 중', '🍫 Picking a snack') }),
+    P('massage', 140, 34, { use: useAt(30, 60, 'south', '💆 안마 받는 중… 으어어', '💆 Getting a massage… ahh') }),
+    P('arcade', 236, 30, { use: useAt(28, 64, 'north', '🕹️ 오락 한 판', '🕹️ One quick game') }),
+    P('sofa', 12, 150, { use: useAt(48, 52, 'south', '🛋️ 멍때리는 중', '🛋️ Spacing out') }),
+    P('pingpong', 150, 150, { use: useAt(-6, 40, 'east', '🏓 탁구 한 판', '🏓 Ping-pong match') }),
   ],
 };
 
@@ -155,7 +157,7 @@ interface Walker {
   path: { x: number; y: number }[];
   room: RoomId; seat: { x: number; y: number; face: Dir };
   mode: 'seat' | 'going' | 'using' | 'back';
-  until: number; say: string | null; face: Dir;
+  until: number; say: (() => string) | null; face: Dir;
 }
 
 const doorX = (r: RoomId) => ROOM_BOX[r].x + ROOM_BOX[r].w / 2;
@@ -172,7 +174,7 @@ const STATUS_DOT: Record<string, string> = { working: '#60a5fa', waiting: '#f59e
 const DEMO_ROLES: [string, string][] = [
   ['lead', '일 나눠 주는 사람'], ['policy', '정책 노예'], ['planner', '기획 노예'], ['architect', '설계 노예'],
   ['developer', '개발 노예 A'], ['developer', '개발 노예 B'], ['developer', '개발 노예 C'], ['developer', '개발 노예 D'],
-  ['reviewer', '검토만 하는 애'], ['qc', '디버거만 하는 애'], ['qc', '디버거 2호'],
+  ['reviewer', '검토만 하는 애'], ['qc', '디버그만 하는 애'], ['qc', '디버거 2호'],
   ['specialist', '진짜 전문가'], ['specialist', 'DB 전문가'],
 ];
 function demoMembers(t: number): Member[] {
@@ -182,7 +184,7 @@ function demoMembers(t: number): Member[] {
     const status = (s === 0 ? 'idle' : s === 5 && i % 3 === 0 ? 'waiting' : 'working') as Member['status'];
     return {
       id: `demo-${i}`, name: key, role: { key, label, emoji: '', hex: '#6366f1', soft: '' }, status,
-      now: { icon: '⌨️', text: '코드 고치는 중', tone: 'work' }, nowAt: null, assignment: null,
+      now: { icon: '⌨️', text: L('코드 고치는 중', 'Fixing code'), tone: 'work' }, nowAt: null, assignment: null,
       toolCalls: 0, files: [], fails: 0, lastAt: 0,
     } as Member;
   });
@@ -343,13 +345,13 @@ export function PastelPixelOffice() {
     // 칼퇴한 사람 수
     const done = membersRef.current.filter(isFinished).length;
     ctx.font = KF(10); ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-    const t = `🏠 칼퇴 ${done}명`;
+    const t = L(`🏠 칼퇴 ${done}명`, `🏠 Clocked out: ${done}`);
     const tw = ctx.measureText(t).width + 16;
     ctx.fillStyle = 'rgba(255,255,255,0.9)'; roundRect(ctx, W - 16 - tw, HALL_Y - 10, tw, 20, 10); ctx.fill();
     ctx.fillStyle = '#047857'; ctx.fillText(t, W - 24, HALL_Y + 0.5);
     if (walkers.current.size === 0) {
       ctx.font = KF(13); ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(71,85,105,0.7)';
-      ctx.fillText('지금은 아무도 출근하지 않았어요', W / 2, HALL_Y + 0.5);
+      ctx.fillText(L('지금은 아무도 출근하지 않았어요', 'Nobody has clocked in yet'), W / 2, HALL_Y + 0.5);
     }
   }
 
@@ -378,12 +380,13 @@ export function PastelPixelOffice() {
 
     // 말풍선: 비품 쓰는 중이면 그 말, 자리에서 일하는 중이면 마지막 한 일(30초 안)
     let say: string | null = null;
-    if (w.mode === 'using' || w.mode === 'going') say = w.say;
+    if (w.mode === 'using' || w.mode === 'going') say = w.say ? w.say() : null;
     else if (!moving && m.now && m.nowAt && now - new Date(m.nowAt).getTime() < 30000) say = `${m.now.icon} ${m.now.text}`;
-    if (m.status === 'waiting') say = '🙋 승인 기다리는 중';
-    if (m.status === 'blocked') say = '😵 막혔어요';
+    if (m.status === 'waiting') say = L('🙋 승인 기다리는 중', '🙋 Waiting for approval');
+    if (m.status === 'blocked') say = L('😵 막혔어요', '😵 Stuck');
     if (say) {
-      const text = say.length > 24 ? say.slice(0, 23) + '…' : say;
+      const max = getLang() === 'en' ? 32 : 24;   // 영어는 글자가 좁아 조금 더 허용
+      const text = say.length > max ? say.slice(0, max - 1) + '…' : say;
       ctx.font = KF(9, 600);
       const bw = ctx.measureText(text).width + 14, bh = 17;
       const bx = w.x - bw / 2, by = y - 16 + Math.round(Math.sin(f / 30));

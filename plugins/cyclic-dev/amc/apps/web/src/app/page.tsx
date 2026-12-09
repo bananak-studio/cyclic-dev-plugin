@@ -22,6 +22,8 @@ import { useEffect } from 'react';
 import { AttentionBell } from '@/components/dashboard/AttentionBell';
 import { TeamTitle } from '@/components/dashboard/TeamTitle';
 import { useTeamTitle } from '@/lib/title';
+import { LangToggle } from '@/components/dashboard/LangToggle';
+import { L, useLang } from '@/lib/i18n';
 
 
 export default function DashboardPage() {
@@ -30,6 +32,8 @@ export default function DashboardPage() {
   const { view, setView, inspectorOpen, toggleInspector, sessionsOpen, officeStyle, setOfficeStyle, hydrate } = useUIStore();
   useEffect(() => { hydrate(); }, [hydrate]);
   const { title, save: saveTitle } = useTeamTitle();
+  const lang = useLang();
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
   return (
     <div className="flex flex-col h-screen">
@@ -41,7 +45,7 @@ export default function DashboardPage() {
           </div>
           <div className="min-w-0">
             <TeamTitle title={title} onSave={saveTitle} />
-            <p className="text-[12px] text-slate-500 truncate">AI 에이전트들이 지금 무슨 일을 하고 있는지 한눈에 봅니다</p>
+            <p className="text-[12px] text-slate-500 truncate">{L('AI 에이전트들이 지금 무슨 일을 하고 있는지 한눈에 봅니다', 'See what your AI agents are doing at a glance')}</p>
           </div>
         </div>
 
@@ -49,6 +53,7 @@ export default function DashboardPage() {
 
         <div className="flex items-center gap-2 ml-auto">
           <AttentionBell title={title} />
+          <LangToggle />
           <ViewToggle view={view} onChange={setView} />
           <button
             onClick={toggleInspector}
@@ -58,7 +63,7 @@ export default function DashboardPage() {
                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
             }`}
           >
-            {inspectorOpen ? '팀원 상세 닫기' : '팀원 상세'}
+            {inspectorOpen ? L('팀원 상세 닫기', 'Close details') : L('팀원 상세', 'Member details')}
           </button>
         </div>
       </header>
@@ -78,11 +83,11 @@ export default function DashboardPage() {
               <section>
                 <div className="flex items-center justify-between mb-2.5 px-1 gap-3">
                   <div>
-                    <h2 className="text-[15px] font-bold text-slate-800">가상 사무실</h2>
-                    <p className="text-[12px] text-slate-400">팀원을 누르면 오른쪽에 자세히 나옵니다</p>
+                    <h2 className="text-[15px] font-bold text-slate-800">{L('가상 사무실', 'Virtual office')}</h2>
+                    <p className="text-[12px] text-slate-400">{L('팀원을 누르면 오른쪽에 자세히 나옵니다', 'Click a member to see details on the right')}</p>
                   </div>
                   <div className="flex p-1 rounded-xl bg-slate-100">
-                    {([['modern', '✨ 기본'], ['retro', '👾 픽셀 사무실']] as const).map(([v, label]) => (
+                    {([['modern', L('✨ 기본', '✨ Classic')], ['retro', L('👾 픽셀 사무실', '👾 Pixel office')]] as const).map(([v, label]) => (
                       <button key={v} onClick={() => setOfficeStyle(v)}
                         className={`px-3 h-7 text-[12.5px] rounded-lg font-semibold transition-all ${
                           officeStyle === v ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
@@ -149,9 +154,9 @@ function ViewToggle({
   onChange: (v: 'dashboard' | '3d' | 'split') => void;
 }) {
   const options = [
-    { value: '3d' as const, label: '🏢 사무실' },
-    { value: 'dashboard' as const, label: '📊 분석' },
-    { value: 'split' as const, label: '🧩 함께 보기' },
+    { value: '3d' as const, label: L('🏢 사무실', '🏢 Office') },
+    { value: 'dashboard' as const, label: L('📊 분석', '📊 Analytics') },
+    { value: 'split' as const, label: L('🧩 함께 보기', '🧩 Both') },
   ];
 
   return (

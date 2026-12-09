@@ -42,7 +42,8 @@ export const useSessionStore = create<SessionState>((set) => ({
       if (event.event_id && state.events.some((e) => e.event_id === event.event_id)) {
         return state;
       }
-      return { events: [...state.events.slice(-999), event] };
+      // [local] 처음 읽는 양(5000건)과 맞춤. 1000건으로 줄이면 작업 시작 기록이 빠져 예상 시간 카드가 흔들림
+      return { events: [...state.events.slice(-4999), event] };
     }),
   loadEvents: (events) => set({ events }),
   clearEvents: () => set({ events: [] }),

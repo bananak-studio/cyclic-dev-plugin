@@ -4,20 +4,26 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { L, useLang } from './i18n';
 
-export const DEFAULT_TITLE = process.env.NEXT_PUBLIC_TEAM_TITLE?.trim() || 'AI Agent 개발 팀';
+const ENV_TITLE = process.env.NEXT_PUBLIC_TEAM_TITLE?.trim() || '';
+/** 기본 제목 (한국어 기준값. 화면에는 defaultTitle()을 쓸 것) */
+export const DEFAULT_TITLE = ENV_TITLE || 'AI Agent 개발 팀';
+/** 지금 언어의 기본 제목 */
+export function defaultTitle(): string { return ENV_TITLE || L('AI Agent 개발 팀', 'AI Agent Dev Team'); }
 const KEY = 'amc-title';
 
 export function useTeamTitle() {
-  const [title, setTitle] = useState(DEFAULT_TITLE);
+  useLang();
+  const [saved, setSaved] = useState<string | null>(null);
   useEffect(() => {
-    const saved = localStorage.getItem(KEY);
-    if (saved) setTitle(saved);
+    const v = localStorage.getItem(KEY);
+    if (v) setSaved(v);
   }, []);
   const save = (t: string) => {
     const v = t.trim();
-    if (!v || v === DEFAULT_TITLE) { localStorage.removeItem(KEY); setTitle(DEFAULT_TITLE); }
-    else { localStorage.setItem(KEY, v); setTitle(v); }
+    if (!v || v === defaultTitle() || v === DEFAULT_TITLE) { localStorage.removeItem(KEY); setSaved(null); }
+    else { localStorage.setItem(KEY, v); setSaved(v); }
   };
-  return { title, save };
+  return { title: saved ?? defaultTitle(), save };
 }

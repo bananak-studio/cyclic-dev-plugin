@@ -9,7 +9,6 @@ import type { CanonicalEvent } from '@amc/shared';
 export function useWebSocket() {
   const clientRef = useRef<WSClient | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const lastEventCountRef = useRef(0);
   const { setConnected, addEvent, loadEvents, activeSessionId, sessions } = useSessionStore();
   const activeRef = useRef(activeSessionId);
   activeRef.current = activeSessionId;
@@ -31,42 +30,41 @@ export function useWebSocket() {
   }, [setConnected, addEvent]);
 
   // Session change + polling
+  // [local] 예전에는 세션 목록이 1.5초마다 새로 오면서 이 효과가 매번 다시 돌아 전체 이벤트를 다시 읽었고,
+  //         이벤트 개수로 새 것을 고르는 방식이라 5000건을 넘는 세션은 새 이벤트를 못 받았음
+  //         → "몇 시간째 활동 없음"이 떴다 사라졌다 함. 이제 세션이 바뀔 때만 다시 읽고, 새 이벤트는 마지막 시각 이후만 받음.
+  const isLive = !!sessions.find(s => s.id === activeSessionId && !s.ended_at);
   useEffect(() => {
     if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
     if (!activeSessionId) return;
+    let cancelled = false;
+    let lastTs = '';
+    const track = (evs: CanonicalEvent[]) => { for (const e of evs) if (e.timestamp > lastTs) lastTs = e.timestamp; };
 
-    lastEventCountRef.current = 0;
-    const session = sessions.find(s => s.id === activeSessionId);
-    const isLive = session && !session.ended_at;
-
-    // Initial load for ALL sessions (live or ended)
     api.getEvents({ session_id: activeSessionId, limit: 5000 }).then((events) => {
+      if (cancelled) return;
       const typed = events as CanonicalEvent[];
-      lastEventCountRef.current = typed.length;
+      track(typed);
       loadEvents(typed);
     }).catch((err) => console.warn('AMC: fetch failed', err.message));
 
-    // For live sessions, poll for NEW events only (append, don't replace)
     if (isLive) {
       pollRef.current = setInterval(() => {
-        api.getEvents({ session_id: activeSessionId, limit: 5000 }).then((events) => {
+        if (!lastTs) return;
+        api.getEvents({ session_id: activeSessionId, from: lastTs, limit: 2000 }).then((events) => {
+          if (cancelled) return;
           const typed = events as CanonicalEvent[];
-          if (typed.length > lastEventCountRef.current) {
-            // Only add the new events, don't replace
-            const newEvents = typed.slice(lastEventCountRef.current);
-            for (const ev of newEvents) {
-              addEvent(ev);
-            }
-            lastEventCountRef.current = typed.length;
-          }
+          for (const ev of typed) addEvent(ev);   // addEvent가 event_id로 중복을 거름
+          track(typed);
         }).catch((err) => console.warn('AMC: fetch failed', err.message));
       }, 1500);
     }
 
     return () => {
+      cancelled = true;
       if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
     };
-  }, [activeSessionId, sessions, loadEvents, addEvent]);
+  }, [activeSessionId, isLive, loadEvents, addEvent]);
 
   return clientRef;
 }

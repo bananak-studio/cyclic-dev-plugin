@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { CanonicalEvent } from '@amc/shared';
 import { useSessionStore } from '@/stores/session-store';
+import { L, useLang } from './i18n';
 import {
   buildNameMap, describeEvent, describeTool, parseAssign, roleOf,
   type Phrase, type RoleInfo, type Stage, type Status,
@@ -146,7 +147,7 @@ export function analyzeTeam(events: CanonicalEvent[]) {
     if (m.role.key === 'helper' && m.toolCalls < 3) continue;
     const n = (seen.get(m.name) ?? 0) + 1; seen.set(m.name, n);
     const many = m.role.key !== 'helper' && (total.get(m.name) ?? 1) > 1;
-    list.push({ ...m, rounds: n, role: many ? { ...m.role, label: `${m.role.label} (${n}번째)` } : m.role });
+    list.push({ ...m, rounds: n, role: many ? { ...m.role, label: `${m.role.label} ${L(`(${n}번째)`, `(#${n})`)}` } : m.role });
   }
   const order: Record<Status, number> = { waiting: 0, working: 1, blocked: 2, idle: 3, done: 4 };
   list.sort((a, b) => {
@@ -159,7 +160,8 @@ export function analyzeTeam(events: CanonicalEvent[]) {
 
 export function useTeam() {
   const events = useSessionStore(s => s.events);
-  return useMemo(() => analyzeTeam(events), [events]);
+  const lang = useLang();
+  return useMemo(() => analyzeTeam(events), [events, lang]);
 }
 
 /** n ms마다 다시 그리게 하는 현재 시각 */

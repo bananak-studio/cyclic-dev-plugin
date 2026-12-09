@@ -14,6 +14,7 @@ import {
 import {
   createSession,
   endSession,
+  reopenSession,
   getSessionById,
 } from './store/repositories/session.repo.js';
 import {
@@ -49,6 +50,9 @@ function persistEvent(event: CanonicalEvent): void {
   );
 
   const payload = event.payload as Record<string, unknown> | undefined;
+
+  // [local] 끝난 세션에 활동이 이어지면 다시 진행 중으로
+  if (event.event_type !== EventType.SessionEnded) reopenSession(event.session_id);
 
   // Handle side-effects per event type
   switch (event.event_type) {

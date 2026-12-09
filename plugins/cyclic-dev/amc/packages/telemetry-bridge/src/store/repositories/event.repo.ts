@@ -70,7 +70,9 @@ export function queryEvents(query: EventQuery): EventRow[] {
   const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
   const limit = query.limit ? `LIMIT ${Number(query.limit)}` : 'LIMIT 1000';
 
-  const sql = `SELECT * FROM events ${where} ORDER BY timestamp ASC ${limit}`;
+  // [local] 개수 제한에 걸리면 가장 최근 것을 돌려준다(시간순 정렬). 예전에는 가장 오래된 것부터 잘라
+  //         오래 이어진 세션에서 최근 활동이 빠지고 "몇 시간째 활동 없음"이 잘못 떴음.
+  const sql = `SELECT * FROM (SELECT * FROM events ${where} ORDER BY timestamp DESC ${limit}) ORDER BY timestamp ASC`;
   const stmt = db.prepare(sql);
   return stmt.all(...params) as EventRow[];
 }

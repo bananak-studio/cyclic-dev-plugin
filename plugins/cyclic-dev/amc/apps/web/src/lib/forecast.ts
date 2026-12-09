@@ -1,6 +1,7 @@
 // [local] 지난 작업 기록으로 "지금 작업이 언제쯤 끝날지"와 "내 승인 때문에 멈춘 시간"을 어림한다.
 import type { CanonicalEvent } from '@amc/shared';
 import { STAGES, parseAssign, type Stage } from './describe';
+import { L } from './i18n';
 
 type FlowStage = Exclude<Stage, 'policy'>;
 const FLOW: FlowStage[] = STAGES.map(s => s.key as FlowStage);
@@ -28,7 +29,7 @@ export function taskLines(events: CanonicalEvent[]): TaskLine[] {
     let line = open.get(key);
     if (!line || line.task !== a.task) {
       if (line) closeLast(line, t);
-      line = { session: key, task: a.task || '작업', segs: [] };
+      line = { session: key, task: a.task || L('작업', 'Task'), segs: [] };
       lines.push(line); open.set(key, line);
     }
     const last = line.segs[line.segs.length - 1];
@@ -158,7 +159,7 @@ const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
 export function minKo(ms: number): string {
   const m = Math.round(ms / 60_000);
-  if (m < 1) return '1분 미만';
-  if (m < 60) return `${m}분`;
-  return `${Math.floor(m / 60)}시간 ${m % 60 ? `${m % 60}분` : ''}`.trim();
+  if (m < 1) return L('1분 미만', '< 1 min');
+  if (m < 60) return L(`${m}분`, `${m} min`);
+  return L(`${Math.floor(m / 60)}시간 ${m % 60 ? `${m % 60}분` : ''}`, `${Math.floor(m / 60)} hr ${m % 60 ? `${m % 60} min` : ''}`).trim();
 }

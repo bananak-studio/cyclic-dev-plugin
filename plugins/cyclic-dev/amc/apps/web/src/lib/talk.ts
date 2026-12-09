@@ -4,6 +4,7 @@
 //  - 보고: 서브에이전트가 일을 마치고 결과를 돌려줌
 import type { CanonicalEvent } from '@amc/shared';
 import { parseAssign } from './describe';
+import { L } from './i18n';
 
 export type TalkKind = 'assign' | 'message' | 'report';
 export interface Talk { from: string; to: string; at: number; kind: TalkKind; text: string }
@@ -49,11 +50,13 @@ export function extractTalks(events: CanonicalEvent[], names: Map<string, string
       } else if (p.tool_name === 'Agent' || p.tool_name === 'Task') {
         const target = String(a.name ?? a.subagent_type ?? '');
         const to = resolve(target, at, true);
-        const asg = parseAssign(String(a.prompt ?? ''));
-        if (to && to !== from) talks.push({ from, to, at, kind: 'assign', text: clip(asg?.workKo ?? String(a.description ?? '일 맡김')) });
+        const prompt = String(a.prompt ?? '');
+        // 문구는 읽을 때 만든다(언어를 바꿔도 따라가도록)
+        if (to && to !== from) talks.push({ from, to, at, kind: 'assign', get text() { return clip(parseAssign(prompt)?.workKo ?? String(a.description ?? L('일 맡김', 'Assigned work'))); } });
       }
     } else if (e.event_type === 'agent_completed' && from !== 'main') {
-      talks.push({ from, to: 'main', at, kind: 'report', text: p.success === false ? '실패로 끝남' : '결과 보고' });
+      const failed = p.success === false;
+      talks.push({ from, to: 'main', at, kind: 'report', get text() { return failed ? L('실패로 끝남', 'Ended in failure') : L('결과 보고', 'Reported results'); } });
     }
   }
   return talks;
